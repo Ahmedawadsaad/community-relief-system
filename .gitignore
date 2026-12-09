@@ -25,3 +25,13 @@ replay_pid*
 
 relief.db*
 build/
+# Visual Studio
+.vs/
+
+# Java compiled output
+out/
+
+# Local SQLite databases
+*.db
+*.sqlite
+*.sqlite3
