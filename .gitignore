@@ -25,3 +25,16 @@ replay_pid*
 
 relief.db*
 build/
+
+# IntelliJ IDEA
+.idea/
+*.iml
+
+# Maven build output
+target/
+
+# macOS
+.DS_Store
+
+# Local SQLite test databases
+*_test.db
