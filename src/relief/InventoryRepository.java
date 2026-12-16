@@ -36,49 +36,13 @@ public class InventoryRepository {
 
     private void createTables() {
         String[] tables = {
-            """
-            CREATE TABLE IF NOT EXISTS inventory_warehouses (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                name TEXT NOT NULL UNIQUE
-            )
-            """,
+            "CREATE TABLE IF NOT EXISTS inventory_warehouses ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE )",
 
-            """
-            CREATE TABLE IF NOT EXISTS inventory_sections (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                warehouse_id INTEGER NOT NULL,
-                name TEXT NOT NULL,
-                FOREIGN KEY (warehouse_id)
-                    REFERENCES inventory_warehouses(id)
-                    ON DELETE CASCADE,
-                UNIQUE (warehouse_id, name)
-            )
-            """,
+            "CREATE TABLE IF NOT EXISTS inventory_sections ( id INTEGER PRIMARY KEY AUTOINCREMENT, warehouse_id INTEGER NOT NULL, name TEXT NOT NULL, FOREIGN KEY (warehouse_id) REFERENCES inventory_warehouses(id) ON DELETE CASCADE, UNIQUE (warehouse_id, name) )",
 
-            """
-            CREATE TABLE IF NOT EXISTS inventory_locations (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                section_id INTEGER NOT NULL,
-                name TEXT NOT NULL,
-                FOREIGN KEY (section_id)
-                    REFERENCES inventory_sections(id)
-                    ON DELETE CASCADE,
-                UNIQUE (section_id, name)
-            )
-            """,
+            "CREATE TABLE IF NOT EXISTS inventory_locations ( id INTEGER PRIMARY KEY AUTOINCREMENT, section_id INTEGER NOT NULL, name TEXT NOT NULL, FOREIGN KEY (section_id) REFERENCES inventory_sections(id) ON DELETE CASCADE, UNIQUE (section_id, name) )",
 
-            """
-            CREATE TABLE IF NOT EXISTS inventory_items (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                location_id INTEGER NOT NULL,
-                name TEXT NOT NULL,
-                quantity INTEGER NOT NULL CHECK (quantity >= 0),
-                FOREIGN KEY (location_id)
-                    REFERENCES inventory_locations(id)
-                    ON DELETE CASCADE,
-                UNIQUE (location_id, name)
-            )
-            """
+            "CREATE TABLE IF NOT EXISTS inventory_items ( id INTEGER PRIMARY KEY AUTOINCREMENT, location_id INTEGER NOT NULL, name TEXT NOT NULL, quantity INTEGER NOT NULL CHECK (quantity >= 0), FOREIGN KEY (location_id) REFERENCES inventory_locations(id) ON DELETE CASCADE, UNIQUE (location_id, name) )"
         };
 
         try (Connection connection = open();
@@ -129,10 +93,7 @@ public class InventoryRepository {
             throw new IllegalArgumentException("Quantity cannot be negative.");
         }
 
-        String sql = """
-            INSERT INTO inventory_items(location_id, name, quantity)
-            VALUES (?, ?, ?)
-            """;
+        String sql = "INSERT INTO inventory_items(location_id, name, quantity) VALUES (?, ?, ?)";
 
         try (Connection connection = open();
              PreparedStatement statement = connection.prepareStatement(
@@ -162,11 +123,7 @@ public class InventoryRepository {
             throw new IllegalArgumentException("Quantity cannot be negative.");
         }
 
-        String sql = """
-            UPDATE inventory_items
-            SET quantity = ?
-            WHERE id = ?
-            """;
+        String sql = "UPDATE inventory_items SET quantity = ? WHERE id = ?";
 
         try (Connection connection = open();
              PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -184,11 +141,7 @@ public class InventoryRepository {
     }
 
     public int getItemQuantity(long itemId) {
-        String sql = """
-            SELECT quantity
-            FROM inventory_items
-            WHERE id = ?
-            """;
+        String sql = "SELECT quantity FROM inventory_items WHERE id = ?";
 
         try (Connection connection = open();
              PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -213,11 +166,7 @@ public class InventoryRepository {
             throw new IllegalArgumentException("Quantity must be positive.");
         }
 
-        String sql = """
-            UPDATE inventory_items
-            SET quantity = quantity - ?
-            WHERE id = ? AND quantity >= ?
-            """;
+        String sql = "UPDATE inventory_items SET quantity = quantity - ? WHERE id = ? AND quantity >= ?";
 
         try (Connection connection = open();
              PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -242,11 +191,7 @@ public class InventoryRepository {
             throw new IllegalArgumentException("Quantity must be positive.");
         }
 
-        String sql = """
-            UPDATE inventory_items
-            SET quantity = quantity + ?
-            WHERE id = ?
-            """;
+        String sql = "UPDATE inventory_items SET quantity = quantity + ? WHERE id = ?";
 
         try (Connection connection = open();
              PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -264,10 +209,7 @@ public class InventoryRepository {
     }
 
     public int getTotalInventory() {
-        String sql = """
-            SELECT COALESCE(SUM(quantity), 0)
-            FROM inventory_items
-            """;
+        String sql = "SELECT COALESCE(SUM(quantity), 0) FROM inventory_items";
 
         try (Connection connection = open();
              PreparedStatement statement = connection.prepareStatement(sql);
@@ -283,11 +225,7 @@ public class InventoryRepository {
     public List<Warehouse> getAllWarehouses() {
         List<Warehouse> warehouses = new ArrayList<>();
 
-        String sql = """
-            SELECT id, name
-            FROM inventory_warehouses
-            ORDER BY id
-            """;
+        String sql = "SELECT id, name FROM inventory_warehouses ORDER BY id";
 
         try (Connection connection = open();
              PreparedStatement statement = connection.prepareStatement(sql);
@@ -316,12 +254,7 @@ public class InventoryRepository {
             long warehouseId,
             Warehouse warehouse) throws SQLException {
 
-        String sql = """
-            SELECT id, name
-            FROM inventory_sections
-            WHERE warehouse_id = ?
-            ORDER BY id
-            """;
+        String sql = "SELECT id, name FROM inventory_sections WHERE warehouse_id = ? ORDER BY id";
 
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setLong(1, warehouseId);
@@ -347,12 +280,7 @@ public class InventoryRepository {
             long sectionId,
             WarehouseSection section) throws SQLException {
 
-        String sql = """
-            SELECT id, name
-            FROM inventory_locations
-            WHERE section_id = ?
-            ORDER BY id
-            """;
+        String sql = "SELECT id, name FROM inventory_locations WHERE section_id = ? ORDER BY id";
 
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setLong(1, sectionId);
@@ -378,12 +306,7 @@ public class InventoryRepository {
             long locationId,
             StorageLocation location) throws SQLException {
 
-        String sql = """
-            SELECT name, quantity
-            FROM inventory_items
-            WHERE location_id = ?
-            ORDER BY id
-            """;
+        String sql = "SELECT name, quantity FROM inventory_items WHERE location_id = ? ORDER BY id";
 
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setLong(1, locationId);
