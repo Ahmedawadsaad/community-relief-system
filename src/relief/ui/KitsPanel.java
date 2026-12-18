@@ -105,7 +105,17 @@ public class KitsPanel extends ReliefPanel {
 
     private void duplicate() {
         String source = (String) Ui.selected(kitTable, "kit");
-        ops.duplicateKit(source, Ui.ask(this, "Name of the new variant of " + source + ":"));
+        KitDefinition copy = ops.duplicateKit(source, Ui.ask(this, "Name of the new variant of " + source + ":"));
+        showInForm(copy);
+    }
+
+    private void showInForm(KitDefinition kit) {
+        name.setText(kit.getName());
+        type.setSelectedItem(kit.getType());
+        components.setText("");
+        for (KitComponent component : kit.getComponents()) {
+            components.append(component.getItemName() + ", " + component.getQuantity() + "\n");
+        }
     }
 
     private void assemble() {
