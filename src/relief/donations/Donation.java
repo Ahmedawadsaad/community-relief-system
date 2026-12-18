@@ -10,18 +10,19 @@ public class Donation {
     private String itemName;
     private int quantity;
     private LocalDateTime receivedAt;
+    private String expirationDate; // simple text date, e.g. "2026-05-31"
     private DonationStatus status;
 
     // Constructor for a new donation
-    public Donation(String donorName, String itemName, int quantity) {
+    public Donation(String donorName, String itemName, int quantity, String expirationDate) {
         this(0, donorName, itemName, quantity,
-                LocalDateTime.now(), DonationStatus.RECEIVED);
+                LocalDateTime.now(), expirationDate, DonationStatus.RECEIVED);
     }
 
     // Constructor for restoring a donation from the database
     public Donation(long id, String donorName, String itemName,
                     int quantity, LocalDateTime receivedAt,
-                    DonationStatus status) {
+                    String expirationDate, DonationStatus status) {
 
         if (id < 0) {
             throw new IllegalArgumentException("ID cannot be negative.");
@@ -48,6 +49,8 @@ public class Donation {
         this.itemName = itemName.trim();
         this.quantity = quantity;
         this.receivedAt = receivedAt;
+        this.expirationDate = (expirationDate == null || expirationDate.trim().isEmpty())
+                ? "" : expirationDate.trim();
         this.status = status;
     }
 
@@ -76,6 +79,10 @@ public class Donation {
 
     public LocalDateTime getReceivedAt() {
         return receivedAt;
+    }
+
+    public String getExpirationDate() {
+        return expirationDate;
     }
 
     public DonationStatus getStatus() {

@@ -4,11 +4,24 @@ package relief.donations;
 import java.sql.SQLException;
 import java.util.List;
 
+import relief.InventoryService;
+import relief.notify.ReliefEvent;
+import relief.notify.ReliefEventPublisher;
+
 public class DonationService {
 
     private final DonationRepository repository;
+    private final InventoryService inventoryService;
+    private final ReliefEventPublisher publisher;
 
     public DonationService(DonationRepository repository) {
+        this(repository, null, null);
+    }
+
+    // Full constructor: donations can be added to stock and announced.
+    public DonationService(DonationRepository repository,
+                           InventoryService inventoryService,
+                           ReliefEventPublisher publisher) {
         if (repository == null) {
             throw new IllegalArgumentException(
                     "Donation repository cannot be null."
@@ -16,17 +29,27 @@ public class DonationService {
         }
 
         this.repository = repository;
+        this.inventoryService = inventoryService;
+        this.publisher = publisher;
     }
 
     public Donation registerDonation(
             String donorName,
             String itemName,
-            int quantity) throws SQLException {
+            int quantity,
+            String expirationDate) throws SQLException {
 
         Donation donation =
-                new Donation(donorName, itemName, quantity);
+                new Donation(donorName, itemName, quantity, expirationDate);
 
         repository.saveDonation(donation);
+
+        if (publisher != null) {
+            publisher.publish(new ReliefEvent(
+                    ReliefEvent.Kind.DONATION_RECEIVED,
+                    "Donation #" + donation.getId() + " from " + donorName
+                    + ": " + quantity + " x " + itemName));
+        }
 
         return donation;
     }
@@ -37,6 +60,14 @@ public class DonationService {
 
     public void verifyDonation(Donation donation) throws SQLException {
         updateStatus(donation, DonationStatus.VERIFIED);
+        addVerifiedDonationToStock(donation);
+    }
+
+    // A verified donation is accepted, so its quantity joins warehouse stock.
+    private void addVerifiedDonationToStock(Donation donation) throws SQLException {
+        if (inventoryService == null) return;
+        long itemId = inventoryService.findOrCreateItem(donation.getItemName());
+        inventoryService.releaseStock(itemId, donation.getQuantity());
     }
 
     public void rejectDonation(Donation donation) throws SQLException {

@@ -1,12 +1,21 @@
 package relief;
 
 import relief.dispatch.DispatchDemo;
+import relief.donations.DonationRepository;
+import relief.donations.DonationService;
+import relief.notify.NotificationsReportsPanel;
+import relief.notify.PartnerNotifier;
+import relief.notify.ReliefEvent;
+import relief.notify.ReliefEventPublisher;
+import relief.notify.ReportService;
+import relief.notify.ShortageEscalator;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.nio.file.Paths;
 import java.sql.SQLException;
+import java.util.Arrays;
 
 public final class App {
     private final ReliefRequestFacade facade;
@@ -50,11 +59,7 @@ dispatch.addActionListener(e -> {
         frame.add(form, BorderLayout.NORTH);
         frame.add(new JScrollPane(table), BorderLayout.CENTER);
         frame.add(actions, BorderLayout.SOUTH);
-        frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        frame.setSize(820, 440);
         refresh();
-        frame.setLocationRelativeTo(null);
-        frame.setVisible(true);
     }
 
     private void refresh() throws SQLException {
@@ -74,8 +79,44 @@ dispatch.addActionListener(e -> {
 
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
-            try { new App(new ReliefRequestFacade(Paths.get("relief.db"))); }
-            catch (SQLException e) { JOptionPane.showMessageDialog(null, e.getMessage()); }
+            try {
+                ReliefEventPublisher publisher = new ReliefEventPublisher();
+
+                // Partner notifications: partner-facing events only.
+                PartnerNotifier partnerNotifier = new PartnerNotifier(Arrays.asList(
+                    ReliefEvent.Kind.REQUEST_SUBMITTED,
+                    ReliefEvent.Kind.REQUEST_PROCESSED,
+                    ReliefEvent.Kind.DONATION_RECEIVED,
+                    ReliefEvent.Kind.DELIVERY_DONE));
+                publisher.subscribe(partnerNotifier);
+
+                // Escalate when an item falls to 5 or fewer.
+                ShortageEscalator escalator = new ShortageEscalator(5);
+                publisher.subscribe(escalator);
+
+                java.nio.file.Path db = Paths.get("relief.db");
+                ReliefRequestFacade facade = new ReliefRequestFacade(db, publisher);
+
+                InventoryService inventory =
+                    new InventoryService(new InventoryRepository(db));
+                DonationService donations =
+                    new DonationService(new DonationRepository(db), inventory, publisher);
+
+                ReportService reports = new ReportService(
+                    inventory, facade, publisher, partnerNotifier, escalator);
+
+                App app = new App(facade);
+                JTabbedPane tabs = new JTabbedPane();
+                tabs.addTab("Requests", app.frame.getContentPane());
+                tabs.addTab("Notifications & Reports",
+                    new NotificationsReportsPanel(reports));
+                JFrame outer = new JFrame("Community Relief System");
+                outer.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+                outer.add(tabs);
+                outer.setSize(920, 560);
+                outer.setLocationRelativeTo(null);
+                outer.setVisible(true);
+            } catch (SQLException e) { JOptionPane.showMessageDialog(null, e.getMessage()); }
         });
     }
 }

@@ -46,3 +46,4 @@ target/
 
 # Local SQLite test databases
 *_test.db
+sources.txt

@@ -31,6 +31,11 @@ public class InventoryService {
         return repository.addItem(locationId, name, quantity);
     }
 
+    // Finds an item by name, creating a default storage chain if needed.
+    public long findOrCreateItem(String name) {
+        return repository.findOrCreateItem(name);
+    }
+
     public void updateStock(long itemId, int newQuantity) {
         repository.updateStock(itemId, newQuantity);
     }
