@@ -28,7 +28,7 @@ Demo accounts (no passwords; pick one at sign-in, and use *Switch user* any time
 | Mona Donor | Donor | Record donations, view reports |
 | Rami (Riverside Kitchen) / Huda (Hope Bridge) | Partner representative | Submit or import their own organization's requests and see their notifications |
 | Amal Haddad / Nour Saleh | Volunteer (DISPATCH; Nour also INTAKE) | Update their own deliveries |
-| Omar Fadel | Volunteer (REVIEW) | Verify, approve or reject requests |
+| Omar Fadel | Volunteer (REVIEW) | Approve or reject requests |
 
 ## Modules
 

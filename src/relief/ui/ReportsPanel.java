@@ -1,7 +1,6 @@
 package relief.ui;
 
 import relief.app.ReliefOperations;
-import relief.people.Permission;
 import relief.people.UserSession;
 
 import javax.swing.*;
@@ -18,7 +17,6 @@ public class ReportsPanel extends ReliefPanel {
             Ui.titled("Reports: request status, pending needs, deliveries, expiring donations, inventory",
                 new JScrollPane(report)));
         split.setResizeWeight(0.45);
-        add(Ui.buttons(button("Refresh", Permission.VIEW_REPORTS)), BorderLayout.NORTH);
         add(split, BorderLayout.CENTER);
     }
 

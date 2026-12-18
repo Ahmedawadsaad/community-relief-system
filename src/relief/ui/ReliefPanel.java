@@ -47,8 +47,7 @@ public abstract class ReliefPanel extends JPanel implements ActionListener {
     protected JButton button(String text, Permission needed) {
         JButton button = new JButton(text);
         if (needed != null && !session.can(needed)) {
-            button.setEnabled(false);
-            button.setToolTipText("Your role cannot do this.");
+            button.setVisible(false);
         }
         button.addActionListener(this);
         return button;

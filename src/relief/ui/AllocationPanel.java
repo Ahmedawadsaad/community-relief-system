@@ -32,7 +32,6 @@ public class AllocationPanel extends ReliefPanel {
         top.add(new JLabel("Approved requests compared under each policy. Policy to apply:"));
         top.add(choice);
         top.add(button("Reserve stock", Permission.ALLOCATE_STOCK));
-        top.add(button("Refresh comparison", null));
 
         add(top, BorderLayout.NORTH);
         add(new JScrollPane(Ui.table(rows)), BorderLayout.CENTER);

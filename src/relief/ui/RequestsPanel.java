@@ -44,7 +44,6 @@ public class RequestsPanel extends ReliefPanel {
         JPanel actions = new JPanel(new GridLayout(0, 1, 4, 4));
         actions.add(button("Submit request", Permission.SUBMIT_REQUEST));
         actions.add(button("Import partner records...", Permission.SUBMIT_REQUEST));
-        actions.add(button("Verify selected", Permission.REVIEW_REQUEST));
         actions.add(button("Approve selected", Permission.REVIEW_REQUEST));
         actions.add(button("Reject selected...", Permission.REVIEW_REQUEST));
         JPanel holder = new JPanel(new BorderLayout());
@@ -97,8 +96,6 @@ public class RequestsPanel extends ReliefPanel {
             submit();
         } else if (name.equals("Import partner records...")) {
             importRecords();
-        } else if (name.equals("Verify selected")) {
-            verify();
         } else if (name.equals("Approve selected")) {
             approve();
         } else if (name.equals("Reject selected...")) {
@@ -139,18 +136,6 @@ public class RequestsPanel extends ReliefPanel {
         }
         List<String> result = ops.importPartnerRecords(selected.getId(), text.getText());
         JOptionPane.showMessageDialog(this, String.join("\n", result), "Import result", JOptionPane.INFORMATION_MESSAGE);
-    }
-
-    private void verify() throws Exception {
-        long id = (Long) Ui.selected(table, "request");
-        String result = ops.verifyRequest(id);
-        String message;
-        if (result.equals("OK")) {
-            message = "Request #" + id + " passes all checks (required fields, partner, eligibility, duplicates).";
-        } else {
-            message = "Request #" + id + " has a problem:\n" + result;
-        }
-        JOptionPane.showMessageDialog(this, message);
     }
 
     private void approve() throws Exception {

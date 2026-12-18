@@ -26,12 +26,6 @@ public class InventoryPanel extends ReliefPanel {
     private JTextField quantity = new JTextField(5);
     private JTextField expires = new JTextField(10);
 
-    private JTextField warehouse = new JTextField("Main Warehouse", 12);
-    private JTextField section = new JTextField(10);
-    private JTextField location = new JTextField(10);
-    private JTextField stockItem = new JTextField(12);
-    private JTextField stockQty = new JTextField(5);
-
     public InventoryPanel(ReliefOperations ops, UserSession session) {
         super(ops, session);
 
@@ -41,31 +35,23 @@ public class InventoryPanel extends ReliefPanel {
         donationSide.add(donationForm, BorderLayout.NORTH);
         donationSide.add(Ui.buttons(
             button("Record delivery", Permission.RECORD_DONATION),
-            button("Verify into stock", Permission.MANAGE_INVENTORY),
-            button("Reject", Permission.MANAGE_INVENTORY)), BorderLayout.SOUTH);
+            button("Verify into stock", Permission.MANAGE_INVENTORY)), BorderLayout.SOUTH);
         JPanel donationBox = new JPanel(new BorderLayout(6, 6));
         donationBox.add(new JScrollPane(donationTable), BorderLayout.CENTER);
         donationBox.add(donationSide, BorderLayout.EAST);
 
-        JPanel stockForm = Ui.form("Warehouse", warehouse, "Section", section, "Location", location,
-            "Item", stockItem, "Quantity", stockQty);
-        JPanel stockSide = new JPanel(new BorderLayout());
-        stockSide.add(stockForm, BorderLayout.NORTH);
-        stockSide.add(Ui.buttons(
-            button("Add stock", Permission.MANAGE_INVENTORY),
-            button("Set quantity of selected", Permission.MANAGE_INVENTORY)), BorderLayout.SOUTH);
+        JPanel stockBox = new JPanel(new BorderLayout());
+        stockBox.add(new JScrollPane(stockTable), BorderLayout.CENTER);
+        stockBox.add(Ui.buttons(button("Set quantity of selected", Permission.MANAGE_INVENTORY)), BorderLayout.SOUTH);
         JSplitPane stockViews = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,
             Ui.titled("Warehouse structure", new JScrollPane(tree)),
-            Ui.titled("Stock levels", new JScrollPane(stockTable)));
+            Ui.titled("Stock levels", stockBox));
         stockViews.setResizeWeight(0.4);
-        JPanel stockBox = new JPanel(new BorderLayout(6, 6));
-        stockBox.add(stockViews, BorderLayout.CENTER);
-        stockBox.add(stockSide, BorderLayout.EAST);
 
-        JTabbedPane inner = new JTabbedPane();
-        inner.addTab("Stock & warehouses", stockBox);
-        inner.addTab("Donated supplies", donationBox);
-        add(inner, BorderLayout.CENTER);
+        JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, stockViews,
+            Ui.titled("Donated supplies", donationBox));
+        split.setResizeWeight(0.55);
+        add(split, BorderLayout.CENTER);
     }
 
     @Override
@@ -99,10 +85,6 @@ public class InventoryPanel extends ReliefPanel {
             recordDonation();
         } else if (name.equals("Verify into stock")) {
             verify();
-        } else if (name.equals("Reject")) {
-            reject();
-        } else if (name.equals("Add stock")) {
-            addStock();
         } else if (name.equals("Set quantity of selected")) {
             adjust();
         }
@@ -127,17 +109,6 @@ public class InventoryPanel extends ReliefPanel {
 
     private void verify() throws Exception {
         ops.verifyDonation((Long) Ui.selected(donationTable, "donation"));
-    }
-
-    private void reject() throws Exception {
-        ops.rejectDonation((Long) Ui.selected(donationTable, "donation"));
-    }
-
-    private void addStock() {
-        ops.addStockItem(warehouse.getText(), section.getText(), location.getText(), stockItem.getText(),
-            Ui.number(stockQty, "Quantity"));
-        stockItem.setText("");
-        stockQty.setText("");
     }
 
     private void adjust() {

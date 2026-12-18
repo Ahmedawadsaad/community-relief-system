@@ -18,7 +18,6 @@ import relief.people.DutyRole;
 import relief.people.PartnerOrganization;
 import relief.people.Permission;
 import relief.people.Role;
-import relief.people.UserAccount;
 import relief.people.UserSession;
 
 import java.util.ArrayList;
@@ -101,27 +100,6 @@ public class SecuredOperations implements ReliefOperations {
     }
 
     @Override
-    public void setVolunteerAvailable(String volunteerId, boolean available) {
-        boolean self = volunteerId.equals(session.account().getVolunteerId());
-        if (!self) {
-            require(Permission.MANAGE_PEOPLE, "change another volunteer's availability");
-        }
-        real.setVolunteerAvailable(volunteerId, available);
-    }
-
-    @Override
-    public List<UserAccount> listAccounts() {
-        require(Permission.MANAGE_PEOPLE, "view accounts");
-        return real.listAccounts();
-    }
-
-    @Override
-    public long addAccount(String username, String displayName, Role role, Long partnerId, String volunteerId) {
-        require(Permission.MANAGE_PEOPLE, "create accounts");
-        return real.addAccount(username, displayName, role, partnerId, volunteerId);
-    }
-
-    @Override
     public List<Donation> listDonations() throws Exception {
         return real.listDonations();
     }
@@ -139,12 +117,6 @@ public class SecuredOperations implements ReliefOperations {
     }
 
     @Override
-    public void rejectDonation(long donationId) throws Exception {
-        require(Permission.MANAGE_INVENTORY, "reject donations");
-        real.rejectDonation(donationId);
-    }
-
-    @Override
     public List<Warehouse> listWarehouses() {
         return real.listWarehouses();
     }
@@ -152,12 +124,6 @@ public class SecuredOperations implements ReliefOperations {
     @Override
     public List<StockItem> listStock() {
         return real.listStock();
-    }
-
-    @Override
-    public void addStockItem(String warehouse, String section, String location, String item, int quantity) {
-        require(Permission.MANAGE_INVENTORY, "add stock");
-        real.addStockItem(warehouse, section, location, item, quantity);
     }
 
     @Override
@@ -225,12 +191,6 @@ public class SecuredOperations implements ReliefOperations {
     }
 
     @Override
-    public String verifyRequest(long requestId) throws Exception {
-        require(Permission.REVIEW_REQUEST, "verify requests");
-        return real.verifyRequest(requestId);
-    }
-
-    @Override
     public void approveRequest(long requestId) throws Exception {
         require(Permission.REVIEW_REQUEST, "approve requests");
         real.approveRequest(requestId);
@@ -283,12 +243,6 @@ public class SecuredOperations implements ReliefOperations {
     public List<String> autoAssign(MatchingStrategy strategy) throws Exception {
         require(Permission.ASSIGN_DISPATCH, "assign volunteers");
         return real.autoAssign(strategy);
-    }
-
-    @Override
-    public void assignVolunteer(long deliveryId, String volunteerId) throws Exception {
-        require(Permission.ASSIGN_DISPATCH, "assign volunteers");
-        real.assignVolunteer(deliveryId, volunteerId);
     }
 
     @Override

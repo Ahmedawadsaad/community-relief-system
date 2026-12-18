@@ -80,16 +80,6 @@ public class ReliefRequestFacade {
         return repository.find(id);
     }
 
-    public String verifyRequest(long id) throws SQLException {
-        ReliefRequest request = repository.find(id);
-        try {
-            reviewChecks.check(request, repository.list());
-            return "OK";
-        } catch (IllegalArgumentException e) {
-            return e.getMessage();
-        }
-    }
-
     public void approveRequest(long id) throws SQLException {
         ReliefRequest request = repository.find(id);
         reviewChecks.check(request, repository.list());
