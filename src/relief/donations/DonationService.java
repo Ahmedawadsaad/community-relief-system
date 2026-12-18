@@ -1,4 +1,3 @@
-
 package relief.donations;
 
 import java.sql.SQLException;
@@ -11,23 +10,19 @@ import relief.notify.ReliefEvent;
 import relief.notify.ReliefEventPublisher;
 
 public class DonationService {
-
-    private final DonationRepository repository;
-    private final InventoryService inventoryService;
-    private final ReliefEventPublisher publisher;
+    private DonationRepository repository;
+    private InventoryService inventoryService;
+    private ReliefEventPublisher publisher;
 
     public DonationService(DonationRepository repository) {
         this(repository, null, null);
     }
 
-    // Full constructor: donations can be added to stock and announced.
     public DonationService(DonationRepository repository,
                            InventoryService inventoryService,
                            ReliefEventPublisher publisher) {
         if (repository == null) {
-            throw new IllegalArgumentException(
-                    "Donation repository cannot be null."
-            );
+            throw new IllegalArgumentException("Donation repository cannot be null.");
         }
 
         this.repository = repository;
@@ -40,11 +35,9 @@ public class DonationService {
             String itemName,
             int quantity,
             String expirationDate) throws SQLException {
-
         checkExpirationDate(expirationDate);
 
-        Donation donation =
-                new Donation(donorName, itemName, quantity, expirationDate);
+        Donation donation = new Donation(donorName, itemName, quantity, expirationDate);
 
         repository.saveDonation(donation);
 
@@ -87,9 +80,10 @@ public class DonationService {
         addVerifiedDonationToStock(donation);
     }
 
-    // A verified donation is accepted, so its quantity joins warehouse stock.
     private void addVerifiedDonationToStock(Donation donation) throws SQLException {
-        if (inventoryService == null) return;
+        if (inventoryService == null) {
+            return;
+        }
         long itemId = inventoryService.findOrCreateItem(donation.getItemName());
         inventoryService.releaseStock(itemId, donation.getQuantity());
     }
@@ -98,26 +92,17 @@ public class DonationService {
         updateStatus(donation, DonationStatus.REJECTED);
     }
 
-    private void updateStatus(
-            Donation donation,
-            DonationStatus newStatus) throws SQLException {
-
+    private void updateStatus(Donation donation, DonationStatus newStatus) throws SQLException {
         if (donation == null) {
-            throw new IllegalArgumentException(
-                    "Donation cannot be null."
-            );
+            throw new IllegalArgumentException("Donation cannot be null.");
         }
 
         if (donation.getId() <= 0) {
-            throw new IllegalArgumentException(
-                    "Donation must be saved before updating its status."
-            );
+            throw new IllegalArgumentException("Donation must be saved before updating its status.");
         }
 
         if (donation.getStatus() != DonationStatus.RECEIVED) {
-            throw new IllegalStateException(
-                    "Only received donations can be verified or rejected."
-            );
+            throw new IllegalStateException("Only received donations can be verified or rejected.");
         }
 
         repository.updateStatus(donation.getId(), newStatus);

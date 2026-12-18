@@ -1,29 +1,23 @@
-
 package relief.donations;
 
 import java.time.LocalDateTime;
 
 public class Donation {
-
     private long id;
     private String donorName;
     private String itemName;
     private int quantity;
     private LocalDateTime receivedAt;
-    private String expirationDate; // simple text date, e.g. "2026-05-31"
+    private String expirationDate;
     private DonationStatus status;
 
-    // Constructor for a new donation
     public Donation(String donorName, String itemName, int quantity, String expirationDate) {
-        this(0, donorName, itemName, quantity,
-                LocalDateTime.now(), expirationDate, DonationStatus.RECEIVED);
+        this(0, donorName, itemName, quantity, LocalDateTime.now(), expirationDate, DonationStatus.RECEIVED);
     }
 
-    // Constructor for restoring a donation from the database
     public Donation(long id, String donorName, String itemName,
                     int quantity, LocalDateTime receivedAt,
                     String expirationDate, DonationStatus status) {
-
         if (id < 0) {
             throw new IllegalArgumentException("ID cannot be negative.");
         }
@@ -49,8 +43,11 @@ public class Donation {
         this.itemName = itemName.trim();
         this.quantity = quantity;
         this.receivedAt = receivedAt;
-        this.expirationDate = (expirationDate == null || expirationDate.trim().isEmpty())
-                ? "" : expirationDate.trim();
+        if (expirationDate == null) {
+            this.expirationDate = "";
+        } else {
+            this.expirationDate = expirationDate.trim();
+        }
         this.status = status;
     }
 

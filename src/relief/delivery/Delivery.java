@@ -2,13 +2,13 @@ package relief.delivery;
 
 import relief.dispatch.Volunteer;
 
-public final class Delivery {
-    private final long id;
-    private final long requestId;
-    private final Long partnerId;
-    private final long itemId;
-    private final String itemName;
-    private final int quantity;
+public class Delivery {
+    private long id;
+    private long requestId;
+    private Long partnerId;
+    private long itemId;
+    private String itemName;
+    private int quantity;
     private DeliveryState state;
     private Volunteer volunteer;
     private String pickupTime = "";
@@ -60,30 +60,75 @@ public final class Delivery {
         state.cancel(this, reason);
     }
 
-    public long getId() { return id; }
-    public long getRequestId() { return requestId; }
-    public Long getPartnerId() { return partnerId; }
-    public long getItemId() { return itemId; }
-    public String getItemName() { return itemName; }
-    public int getQuantity() { return quantity; }
-    public String getStatus() { return state.getName(); }
-    public boolean isFinished() { return state.isFinal(); }
-    public Volunteer getVolunteer() { return volunteer; }
-    public String getPickupTime() { return pickupTime; }
-    public String getNote() { return note; }
-    public int getAttempts() { return attempts; }
+    public long getId() {
+        return id;
+    }
 
-    void setState(DeliveryState state) { this.state = state; }
-    void setVolunteer(Volunteer volunteer) { this.volunteer = volunteer; }
-    void setPickupTime(String pickupTime) { this.pickupTime = pickupTime; }
-    void setNote(String note) { this.note = note; }
-    void addAttempt() { attempts++; }
+    public long getRequestId() {
+        return requestId;
+    }
+
+    public Long getPartnerId() {
+        return partnerId;
+    }
+
+    public long getItemId() {
+        return itemId;
+    }
+
+    public String getItemName() {
+        return itemName;
+    }
+
+    public int getQuantity() {
+        return quantity;
+    }
+
+    public String getStatus() {
+        return state.getName();
+    }
+
+    public Volunteer getVolunteer() {
+        return volunteer;
+    }
+
+    public String getPickupTime() {
+        return pickupTime;
+    }
+
+    public String getNote() {
+        return note;
+    }
+
+    public int getAttempts() {
+        return attempts;
+    }
+
+    void setState(DeliveryState state) {
+        this.state = state;
+    }
+
+    void setVolunteer(Volunteer volunteer) {
+        this.volunteer = volunteer;
+    }
+
+    void setPickupTime(String pickupTime) {
+        this.pickupTime = pickupTime;
+    }
+
+    void setNote(String note) {
+        this.note = note;
+    }
+
+    void addAttempt() {
+        attempts++;
+    }
 
     void restore(String stateName, Volunteer volunteer, String pickupTime, String note, int attempts) {
         this.state = DeliveryState.fromName(stateName);
         this.volunteer = volunteer;
-        this.pickupTime = pickupTime == null ? "" : pickupTime;
-        this.note = note == null ? "" : note;
+        this.pickupTime = pickupTime;
+        this.note = note;
         this.attempts = attempts;
     }
 }

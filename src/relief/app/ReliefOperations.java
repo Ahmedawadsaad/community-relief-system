@@ -22,7 +22,6 @@ import java.util.List;
 import java.util.Set;
 
 public interface ReliefOperations {
-
     List<PartnerOrganization> listPartners();
     long addPartner(String name, String contact, PartnerOrganization.RecordFormat format);
     void setPartnerActive(long partnerId, boolean active);

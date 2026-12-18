@@ -13,15 +13,24 @@ public enum Role {
         Permission.SUBMIT_REQUEST)),
     VOLUNTEER("Volunteer", EnumSet.of(Permission.VIEW_REPORTS));
 
-    private final String label;
-    private final Set<Permission> permissions;
+    private String label;
+    private Set<Permission> permissions;
 
     Role(String label, Set<Permission> permissions) {
         this.label = label;
         this.permissions = Collections.unmodifiableSet(permissions);
     }
 
-    public String label() { return label; }
-    public Set<Permission> permissions() { return permissions; }
-    @Override public String toString() { return label; }
+    public String label() {
+        return label;
+    }
+
+    public Set<Permission> permissions() {
+        return permissions;
+    }
+
+    @Override
+    public String toString() {
+        return label;
+    }
 }

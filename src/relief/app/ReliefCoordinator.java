@@ -22,6 +22,7 @@ import relief.delivery.DispatchInvoker;
 import relief.delivery.ReportFailureCommand;
 import relief.delivery.RetryDeliveryCommand;
 import relief.delivery.SchedulePickupCommand;
+import relief.dispatch.DispatchRequest;
 import relief.dispatch.MatchingStrategy;
 import relief.dispatch.Skill;
 import relief.dispatch.Volunteer;
@@ -39,40 +40,43 @@ import relief.people.UserAccount;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public class ReliefCoordinator implements ReliefOperations {
-
-    private final PeopleRepository people;
-    private final ReliefRequestFacade requests;
-    private final DonationService donations;
-    private final InventoryService inventory;
-    private final KitService kits;
-    private final AllocationService allocation;
-    private final DeliveryService deliveries;
-    private final DispatchInvoker invoker;
-    private final AuditLog audit;
-    private final ReportService reports;
+    private PeopleRepository people;
+    private ReliefRequestFacade requests;
+    private DonationService donations;
+    private InventoryService inventory;
+    private KitService kits;
+    private AllocationService allocation;
+    private DeliveryService deliveries;
+    private DispatchInvoker invoker;
+    private AuditLog audit;
+    private ReportService reports;
     private String actor = "system";
 
     public ReliefCoordinator(ReliefSystem system) {
-        this.people = system.people;
-        this.requests = system.requests;
-        this.donations = system.donations;
-        this.inventory = system.inventory;
-        this.kits = system.kits;
-        this.allocation = system.allocation;
-        this.deliveries = system.deliveries;
-        this.audit = system.audit;
-        this.reports = system.reports;
-        this.invoker = new DispatchInvoker(system.audit);
+        this.people = system.getPeople();
+        this.requests = system.getRequests();
+        this.donations = system.getDonations();
+        this.inventory = system.getInventory();
+        this.kits = system.getKits();
+        this.allocation = system.getAllocation();
+        this.deliveries = system.getDeliveries();
+        this.audit = system.getAudit();
+        this.reports = system.getReports();
+        this.invoker = new DispatchInvoker(system.getAudit());
     }
 
     public void setActor(String actor) {
         this.actor = actor;
     }
 
-    @Override public List<PartnerOrganization> listPartners() { return people.listPartners(); }
+    @Override
+    public List<PartnerOrganization> listPartners() {
+        return people.listPartners();
+    }
 
     @Override
     public long addPartner(String name, String contact, PartnerOrganization.RecordFormat format) {
@@ -84,16 +88,23 @@ public class ReliefCoordinator implements ReliefOperations {
     @Override
     public void setPartnerActive(long partnerId, boolean active) {
         people.setPartnerActive(partnerId, active);
-        audit.record(actor, (active ? "Activated" : "Deactivated") + " partner #" + partnerId, "DONE");
+        if (active) {
+            audit.record(actor, "Activated partner #" + partnerId, "DONE");
+        } else {
+            audit.record(actor, "Deactivated partner #" + partnerId, "DONE");
+        }
     }
 
-    @Override public List<Volunteer> listVolunteers() { return people.listVolunteers(); }
+    @Override
+    public List<Volunteer> listVolunteers() {
+        return people.listVolunteers();
+    }
 
     @Override
     public Volunteer registerVolunteer(String name, Set<Skill> skills, Set<DutyRole> duties, String availability) {
-        Volunteer v = people.addVolunteer(name, skills, duties, availability);
-        audit.record(actor, "Registered volunteer " + v.getName() + " (" + v.getId() + ")", "DONE");
-        return v;
+        Volunteer volunteer = people.addVolunteer(name, skills, duties, availability);
+        audit.record(actor, "Registered volunteer " + volunteer.getName() + " (" + volunteer.getId() + ")", "DONE");
+        return volunteer;
     }
 
     @Override
@@ -107,7 +118,10 @@ public class ReliefCoordinator implements ReliefOperations {
         people.setVolunteerAvailable(volunteerId, available);
     }
 
-    @Override public List<UserAccount> listAccounts() { return people.listAccounts(); }
+    @Override
+    public List<UserAccount> listAccounts() {
+        return people.listAccounts();
+    }
 
     @Override
     public long addAccount(String username, String displayName, Role role, Long partnerId, String volunteerId) {
@@ -116,7 +130,10 @@ public class ReliefCoordinator implements ReliefOperations {
         return id;
     }
 
-    @Override public List<Donation> listDonations() throws Exception { return donations.getAllDonations(); }
+    @Override
+    public List<Donation> listDonations() throws Exception {
+        return donations.getAllDonations();
+    }
 
     @Override
     public Donation recordDonation(String donor, String item, int quantity, String expirationDate) throws Exception {
@@ -135,15 +152,25 @@ public class ReliefCoordinator implements ReliefOperations {
         audit.record(actor, "Rejected donation #" + donationId, "DONE");
     }
 
-    @Override public List<Warehouse> listWarehouses() { return inventory.getAllWarehouses(); }
+    @Override
+    public List<Warehouse> listWarehouses() {
+        return inventory.getAllWarehouses();
+    }
 
-    @Override public List<StockItem> listStock() { return inventory.listStockItems(); }
+    @Override
+    public List<StockItem> listStock() {
+        return inventory.listStockItems();
+    }
 
     @Override
     public void addStockItem(String warehouse, String section, String location, String item, int quantity) {
-        if (quantity < 0) throw new IllegalArgumentException("Quantity cannot be negative.");
+        if (quantity < 0) {
+            throw new IllegalArgumentException("Quantity cannot be negative.");
+        }
         long id = inventory.findOrCreateItemIn(warehouse, section, location, item);
-        if (quantity > 0) inventory.releaseStock(id, quantity);
+        if (quantity > 0) {
+            inventory.releaseStock(id, quantity);
+        }
     }
 
     @Override
@@ -152,11 +179,20 @@ public class ReliefCoordinator implements ReliefOperations {
         audit.record(actor, "Set stock of " + inventory.getItemName(itemId) + " to " + newQuantity, "DONE");
     }
 
-    @Override public List<KitDefinition> listKits() { return kits.listKits(); }
+    @Override
+    public List<KitDefinition> listKits() {
+        return kits.listKits();
+    }
 
-    @Override public void defineKit(KitDefinition kit) { kits.defineKit(kit); }
+    @Override
+    public void defineKit(KitDefinition kit) {
+        kits.defineKit(kit);
+    }
 
-    @Override public KitDefinition duplicateKit(String sourceName, String newName) { return kits.duplicateKit(sourceName, newName); }
+    @Override
+    public KitDefinition duplicateKit(String sourceName, String newName) {
+        return kits.duplicateKit(sourceName, newName);
+    }
 
     @Override
     public void assembleKits(String kitName, int count) {
@@ -164,7 +200,10 @@ public class ReliefCoordinator implements ReliefOperations {
         audit.record(actor, "Assembled " + count + " x " + kitName, "DONE");
     }
 
-    @Override public List<ReliefRequest> listRequests() throws Exception { return requests.listRequests(); }
+    @Override
+    public List<ReliefRequest> listRequests() throws Exception {
+        return requests.listRequests();
+    }
 
     @Override
     public ReliefRequest submitRequest(ReliefRequest.Type type, RequestData data) throws Exception {
@@ -173,14 +212,19 @@ public class ReliefCoordinator implements ReliefOperations {
 
     @Override
     public List<String> importPartnerRecords(long partnerId, String text) throws Exception {
-        PartnerOrganization partner = people.findPartner(partnerId)
-            .orElseThrow(() -> new IllegalArgumentException("Partner not found."));
+        PartnerOrganization partner = people.findPartner(partnerId);
+        if (partner == null) {
+            throw new IllegalArgumentException("Partner not found.");
+        }
         List<String> result = requests.importRequests(PartnerRecordSources.forFormat(partner.getFormat(), text), partnerId);
         audit.record(actor, "Imported " + partner.getFormat() + " records from " + partner.getName(), result.size() + " record(s)");
         return result;
     }
 
-    @Override public String verifyRequest(long requestId) throws Exception { return requests.verifyRequest(requestId); }
+    @Override
+    public String verifyRequest(long requestId) throws Exception {
+        return requests.verifyRequest(requestId);
+    }
 
     @Override
     public void approveRequest(long requestId) throws Exception {
@@ -211,17 +255,24 @@ public class ReliefCoordinator implements ReliefOperations {
         return result;
     }
 
-    @Override public List<Delivery> listDeliveries() { return deliveries.listDeliveries(); }
+    @Override
+    public List<Delivery> listDeliveries() {
+        return deliveries.listDeliveries();
+    }
 
     @Override
     public List<String> autoAssign(MatchingStrategy strategy) throws Exception {
         List<String> result = new ArrayList<>();
-        for (String[] pair : deliveries.suggestVolunteers(strategy)) {
-            long deliveryId = Long.parseLong(pair[0]);
-            run(new AssignVolunteerCommand(deliveries, deliveryId, pair[1]));
-            result.add("Delivery #" + deliveryId + " -> " + pair[2]);
+        Map<DispatchRequest, Volunteer> matches = deliveries.suggestVolunteers(strategy);
+        for (DispatchRequest request : matches.keySet()) {
+            Volunteer volunteer = matches.get(request);
+            long deliveryId = Long.parseLong(request.getRequestId());
+            run(new AssignVolunteerCommand(deliveries, deliveryId, volunteer.getId()));
+            result.add("Delivery #" + deliveryId + " -> " + volunteer.getName());
         }
-        if (result.isEmpty()) result.add("No pending delivery could be matched to an available volunteer.");
+        if (result.isEmpty()) {
+            result.add("No pending delivery could be matched to an available volunteer.");
+        }
         return result;
     }
 
@@ -235,7 +286,10 @@ public class ReliefCoordinator implements ReliefOperations {
         run(new SchedulePickupCommand(deliveries, deliveryId, time));
     }
 
-    @Override public void confirmPickup(long deliveryId) throws Exception { run(new ConfirmPickupCommand(deliveries, deliveryId)); }
+    @Override
+    public void confirmPickup(long deliveryId) throws Exception {
+        run(new ConfirmPickupCommand(deliveries, deliveryId));
+    }
 
     @Override
     public void confirmHandoff(long deliveryId, String recipient) throws Exception {
@@ -247,20 +301,34 @@ public class ReliefCoordinator implements ReliefOperations {
         run(new ReportFailureCommand(deliveries, deliveryId, reason));
     }
 
-    @Override public void retryDelivery(long deliveryId) throws Exception { run(new RetryDeliveryCommand(deliveries, deliveryId)); }
+    @Override
+    public void retryDelivery(long deliveryId) throws Exception {
+        run(new RetryDeliveryCommand(deliveries, deliveryId));
+    }
 
     @Override
     public void cancelDelivery(long deliveryId, String reason) throws Exception {
         run(new CancelDeliveryCommand(deliveries, deliveryId, reason));
     }
 
-    @Override public List<AuditEntry> auditLog() { return audit.list(); }
+    @Override
+    public List<AuditEntry> auditLog() {
+        return audit.list();
+    }
 
-    @Override public String operationsReport() throws Exception { return reports.operationsReport(); }
+    @Override
+    public String operationsReport() throws Exception {
+        return reports.operationsReport();
+    }
 
-    @Override public String notifications() { return reports.eventLogReport(null); }
+    @Override
+    public String notifications() {
+        return reports.eventLogReport(null);
+    }
 
-    public String notificationsFor(long partnerId) { return reports.eventLogReport(partnerId); }
+    public String notificationsFor(long partnerId) {
+        return reports.eventLogReport(partnerId);
+    }
 
     private void run(DispatchCommand command) throws Exception {
         invoker.run(command, actor);

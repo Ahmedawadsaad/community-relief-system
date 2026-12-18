@@ -2,11 +2,14 @@ package relief;
 
 import relief.dispatch.Urgency;
 
-public final class RequestData {
-    public final String beneficiary, details, itemName;
-    public final Long partnerId;
-    public final Urgency urgency;
-    public final int householdSize, quantity;
+public class RequestData {
+    private Long partnerId;
+    private String beneficiary;
+    private String details;
+    private Urgency urgency;
+    private int householdSize;
+    private String itemName;
+    private int quantity;
 
     public RequestData(String beneficiary, String details) {
         this(null, beneficiary, details, Urgency.MEDIUM, 1, null, 1);
@@ -15,17 +18,50 @@ public final class RequestData {
     public RequestData(Long partnerId, String beneficiary, String details, Urgency urgency,
                        int householdSize, String itemName, int quantity) {
         this.partnerId = partnerId;
-        this.beneficiary = trim(beneficiary);
-        this.details = trim(details);
+        this.beneficiary = clean(beneficiary);
+        this.details = clean(details);
         this.urgency = urgency;
         this.householdSize = householdSize;
-        this.itemName = trim(itemName);
+        this.itemName = clean(itemName);
         this.quantity = quantity;
     }
 
-    RequestData withItem(String item) {
+    private String clean(String text) {
+        if (text == null) {
+            return "";
+        }
+        return text.trim();
+    }
+
+    public RequestData withItem(String item) {
         return new RequestData(partnerId, beneficiary, details, urgency, householdSize, item, quantity);
     }
 
-    private static String trim(String s) { return s == null ? "" : s.trim(); }
+    public Long getPartnerId() {
+        return partnerId;
+    }
+
+    public String getBeneficiary() {
+        return beneficiary;
+    }
+
+    public String getDetails() {
+        return details;
+    }
+
+    public Urgency getUrgency() {
+        return urgency;
+    }
+
+    public int getHouseholdSize() {
+        return householdSize;
+    }
+
+    public String getItemName() {
+        return itemName;
+    }
+
+    public int getQuantity() {
+        return quantity;
+    }
 }

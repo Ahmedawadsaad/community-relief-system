@@ -13,8 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class AuditLog {
-
-    private final Database db;
+    private Database db;
 
     public AuditLog(Database db) {
         this.db = db;
@@ -23,13 +22,14 @@ public class AuditLog {
     }
 
     public void record(String actor, String action, String outcome) {
-        try (Connection c = db.open(); PreparedStatement p = c.prepareStatement(
+        try (Connection connection = db.open();
+             PreparedStatement statement = connection.prepareStatement(
                 "INSERT INTO audit_log(at, actor, action, outcome) VALUES (?,?,?,?)")) {
-            p.setString(1, LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
-            p.setString(2, actor);
-            p.setString(3, action);
-            p.setString(4, outcome);
-            p.executeUpdate();
+            statement.setString(1, LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
+            statement.setString(2, actor);
+            statement.setString(3, action);
+            statement.setString(4, outcome);
+            statement.executeUpdate();
         } catch (SQLException e) {
             throw new IllegalStateException("Could not write audit log: " + e.getMessage(), e);
         }
@@ -37,11 +37,12 @@ public class AuditLog {
 
     public List<AuditEntry> list() {
         List<AuditEntry> entries = new ArrayList<>();
-        try (Connection c = db.open(); Statement s = c.createStatement();
-             ResultSet r = s.executeQuery("SELECT * FROM audit_log ORDER BY id DESC")) {
-            while (r.next()) {
-                entries.add(new AuditEntry(r.getLong("id"), r.getString("at"), r.getString("actor"),
-                    r.getString("action"), r.getString("outcome")));
+        try (Connection connection = db.open();
+             Statement statement = connection.createStatement();
+             ResultSet result = statement.executeQuery("SELECT * FROM audit_log ORDER BY id DESC")) {
+            while (result.next()) {
+                entries.add(new AuditEntry(result.getLong("id"), result.getString("at"), result.getString("actor"),
+                    result.getString("action"), result.getString("outcome")));
             }
         } catch (SQLException e) {
             throw new IllegalStateException(e.getMessage(), e);

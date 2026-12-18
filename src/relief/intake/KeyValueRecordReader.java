@@ -6,11 +6,14 @@ import java.util.List;
 import java.util.Map;
 
 public class KeyValueRecordReader {
-
-    private final String text;
+    private String text;
 
     public KeyValueRecordReader(String text) {
-        this.text = text == null ? "" : text;
+        if (text == null) {
+            this.text = "";
+        } else {
+            this.text = text;
+        }
     }
 
     public List<Map<String, String>> records() {
@@ -18,7 +21,9 @@ public class KeyValueRecordReader {
         Map<String, String> current = new LinkedHashMap<>();
         for (String line : text.split("\\r?\\n")) {
             if (line.trim().isEmpty() || line.trim().equals("---")) {
-                if (!current.isEmpty()) records.add(current);
+                if (!current.isEmpty()) {
+                    records.add(current);
+                }
                 current = new LinkedHashMap<>();
                 continue;
             }
@@ -27,7 +32,9 @@ public class KeyValueRecordReader {
                 current.put(line.substring(0, colon).trim().toLowerCase(), line.substring(colon + 1).trim());
             }
         }
-        if (!current.isEmpty()) records.add(current);
+        if (!current.isEmpty()) {
+            records.add(current);
+        }
         return records;
     }
 }

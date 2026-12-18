@@ -1,20 +1,24 @@
 package relief;
 
-import java.nio.file.Path;
-import java.sql.*;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.util.*;
-
 import relief.data.Database;
 import relief.dispatch.Urgency;
 
-import static relief.ReliefRequest.*;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.sql.Types;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
 
-final class RequestRepository {
-    private final Database db;
+public class RequestRepository {
+    private Database db;
 
-    RequestRepository(Path file) {
+    public RequestRepository(Path file) {
         db = new Database(file);
         db.execute("CREATE TABLE IF NOT EXISTS requests (" +
             "id INTEGER PRIMARY KEY, type TEXT NOT NULL, beneficiary TEXT NOT NULL," +
@@ -29,97 +33,123 @@ final class RequestRepository {
         db.addColumnIfMissing("requests", "created_at", "TEXT NOT NULL DEFAULT ''");
     }
 
-    long insert(Type type, RequestData d) throws SQLException {
-        try (Connection c = db.open(); PreparedStatement p = c.prepareStatement(
+    public long insert(ReliefRequest.Type type, RequestData data) throws SQLException {
+        try (Connection connection = db.open();
+             PreparedStatement statement = connection.prepareStatement(
                 "INSERT INTO requests(type,beneficiary,details,partner_id,urgency,household_size,item_name,quantity,created_at)" +
                 " VALUES(?,?,?,?,?,?,?,?,?) RETURNING id")) {
-            p.setString(1, type.name());
-            p.setString(2, d.beneficiary);
-            p.setString(3, d.details);
-            if (d.partnerId == null) p.setNull(4, Types.INTEGER); else p.setLong(4, d.partnerId);
-            p.setString(5, d.urgency.name());
-            p.setInt(6, d.householdSize);
-            p.setString(7, d.itemName);
-            p.setInt(8, d.quantity);
-            p.setString(9, LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")));
-            try (ResultSet r = p.executeQuery()) {
-                if (!r.next()) throw new SQLException("Missing request ID.");
-                return r.getLong(1);
+            statement.setString(1, type.name());
+            statement.setString(2, data.getBeneficiary());
+            statement.setString(3, data.getDetails());
+            if (data.getPartnerId() == null) {
+                statement.setNull(4, Types.INTEGER);
+            } else {
+                statement.setLong(4, data.getPartnerId());
+            }
+            statement.setString(5, data.getUrgency().name());
+            statement.setInt(6, data.getHouseholdSize());
+            statement.setString(7, data.getItemName());
+            statement.setInt(8, data.getQuantity());
+            statement.setString(9, LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")));
+            try (ResultSet result = statement.executeQuery()) {
+                if (!result.next()) {
+                    throw new SQLException("Missing request ID.");
+                }
+                return result.getLong(1);
             }
         }
     }
 
-    List<ReliefRequest> list() throws SQLException {
+    public List<ReliefRequest> list() throws SQLException {
         List<ReliefRequest> requests = new ArrayList<>();
-        try (Connection c = db.open(); Statement s = c.createStatement();
-             ResultSet r = s.executeQuery("SELECT * FROM requests ORDER BY id DESC")) {
-            while (r.next()) requests.add(read(r));
+        try (Connection connection = db.open();
+             Statement statement = connection.createStatement();
+             ResultSet result = statement.executeQuery("SELECT * FROM requests ORDER BY id DESC")) {
+            while (result.next()) {
+                requests.add(read(result));
+            }
         }
         return requests;
     }
 
-    ReliefRequest find(long id) throws SQLException {
-        try (Connection c = db.open(); PreparedStatement p = c.prepareStatement("SELECT * FROM requests WHERE id=?")) {
-            p.setLong(1, id);
-            try (ResultSet r = p.executeQuery()) {
-                if (!r.next()) throw new IllegalArgumentException("Request #" + id + " not found.");
-                return read(r);
+    public ReliefRequest find(long id) throws SQLException {
+        try (Connection connection = db.open();
+             PreparedStatement statement = connection.prepareStatement("SELECT * FROM requests WHERE id=?")) {
+            statement.setLong(1, id);
+            try (ResultSet result = statement.executeQuery()) {
+                if (!result.next()) {
+                    throw new IllegalArgumentException("Request #" + id + " not found.");
+                }
+                return read(result);
             }
         }
     }
 
-    private ReliefRequest read(ResultSet r) throws SQLException {
-        Type type = Type.valueOf(r.getString("type"));
-        long pid = r.getLong("partner_id");
-        Long partnerId = r.wasNull() ? null : pid;
-        RequestData d = new RequestData(partnerId, r.getString("beneficiary"), r.getString("details"),
-            Urgency.valueOf(r.getString("urgency")), r.getInt("household_size"),
-            r.getString("item_name"), r.getInt("quantity"));
-        return RequestCreator.forType(type).create(r.getLong("id"), d,
-            Status.valueOf(r.getString("status")), r.getInt("allocated"),
-            r.getString("reason"), r.getString("created_at"));
+    private ReliefRequest read(ResultSet result) throws SQLException {
+        ReliefRequest.Type type = ReliefRequest.Type.valueOf(result.getString("type"));
+        long pid = result.getLong("partner_id");
+        Long partnerId = pid;
+        if (result.wasNull()) {
+            partnerId = null;
+        }
+        RequestData data = new RequestData(partnerId, result.getString("beneficiary"), result.getString("details"),
+            Urgency.valueOf(result.getString("urgency")), result.getInt("household_size"),
+            result.getString("item_name"), result.getInt("quantity"));
+        return RequestCreator.forType(type).create(result.getLong("id"), data,
+            ReliefRequest.Status.valueOf(result.getString("status")), result.getInt("allocated"),
+            result.getString("reason"), result.getString("created_at"));
     }
 
-    void process(long id) throws SQLException {
-        transition(id, Status.SUBMITTED, Status.PROCESSED, "", "Request is missing or already processed.");
+    public void process(long id) throws SQLException {
+        transition(id, ReliefRequest.Status.SUBMITTED, ReliefRequest.Status.PROCESSED, "", "Request is missing or already processed.");
     }
 
-    void transition(long id, Status from, Status to, String reason, String error) throws SQLException {
-        try (Connection c = db.open(); PreparedStatement p = c.prepareStatement(
+    public void transition(long id, ReliefRequest.Status from, ReliefRequest.Status to, String reason, String error) throws SQLException {
+        try (Connection connection = db.open();
+             PreparedStatement statement = connection.prepareStatement(
                 "UPDATE requests SET status=?, reason=? WHERE id=? AND status=?")) {
-            p.setString(1, to.name());
-            p.setString(2, reason == null ? "" : reason);
-            p.setLong(3, id);
-            p.setString(4, from.name());
-            if (p.executeUpdate() != 1) throw new IllegalStateException(error);
+            statement.setString(1, to.name());
+            statement.setString(2, reason);
+            statement.setLong(3, id);
+            statement.setString(4, from.name());
+            if (statement.executeUpdate() != 1) {
+                throw new IllegalStateException(error);
+            }
         }
     }
 
-    void changeAllocated(long id, int amount) throws SQLException {
+    public void changeAllocated(long id, int amount) throws SQLException {
         ReliefRequest request = find(id);
-        if (request.status != Status.APPROVED && request.status != Status.PARTIALLY_ALLOCATED
-                && request.status != Status.ALLOCATED) {
+        if (request.getStatus() != ReliefRequest.Status.APPROVED && request.getStatus() != ReliefRequest.Status.PARTIALLY_ALLOCATED
+                && request.getStatus() != ReliefRequest.Status.ALLOCATED) {
             throw new IllegalStateException("Request #" + id + " cannot be allocated now.");
         }
 
-        int newAllocated = request.allocated + amount;
-        if (newAllocated < 0) newAllocated = 0;
+        int newAllocated = request.getAllocated() + amount;
+        if (newAllocated < 0) {
+            newAllocated = 0;
+        }
 
-        Status newStatus;
-        if (newAllocated >= request.quantity) newStatus = Status.ALLOCATED;
-        else if (newAllocated > 0) newStatus = Status.PARTIALLY_ALLOCATED;
-        else newStatus = Status.APPROVED;
+        ReliefRequest.Status newStatus;
+        if (newAllocated >= request.getQuantity()) {
+            newStatus = ReliefRequest.Status.ALLOCATED;
+        } else if (newAllocated > 0) {
+            newStatus = ReliefRequest.Status.PARTIALLY_ALLOCATED;
+        } else {
+            newStatus = ReliefRequest.Status.APPROVED;
+        }
 
-        try (Connection c = db.open(); PreparedStatement p = c.prepareStatement(
+        try (Connection connection = db.open();
+             PreparedStatement statement = connection.prepareStatement(
                 "UPDATE requests SET allocated=?, status=? WHERE id=?")) {
-            p.setInt(1, newAllocated);
-            p.setString(2, newStatus.name());
-            p.setLong(3, id);
-            p.executeUpdate();
+            statement.setInt(1, newAllocated);
+            statement.setString(2, newStatus.name());
+            statement.setLong(3, id);
+            statement.executeUpdate();
         }
     }
 
-    void markDelivered(long id) throws SQLException {
-        transition(id, Status.ALLOCATED, Status.DELIVERED, "", "Request #" + id + " is not fully allocated.");
+    public void markDelivered(long id) throws SQLException {
+        transition(id, ReliefRequest.Status.ALLOCATED, ReliefRequest.Status.DELIVERED, "", "Request #" + id + " is not fully allocated.");
     }
 }

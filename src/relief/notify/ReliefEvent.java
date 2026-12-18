@@ -1,7 +1,6 @@
 package relief.notify;
 
 public class ReliefEvent {
-
     public enum Kind {
         REQUEST_SUBMITTED,
         REQUEST_PROCESSED,
@@ -18,29 +17,46 @@ public class ReliefEvent {
         DELIVERY_CANCELLED
     }
 
-    private final Kind kind;
-    private final String message;
-    private final Long partnerId;
-    private final Integer level;
+    private Kind kind;
+    private String message;
+    private Long partnerId;
+    private Integer level;
 
     public ReliefEvent(Kind kind, String message) {
         this(kind, message, null, null);
     }
 
     public ReliefEvent(Kind kind, String message, Long partnerId, Integer level) {
-        if (kind == null) throw new IllegalArgumentException("Event kind is required.");
-        if (message == null || message.trim().isEmpty())
+        if (kind == null) {
+            throw new IllegalArgumentException("Event kind is required.");
+        }
+        if (message == null || message.trim().isEmpty()) {
             throw new IllegalArgumentException("Event message is required.");
+        }
         this.kind = kind;
         this.message = message.trim();
         this.partnerId = partnerId;
         this.level = level;
     }
 
-    public Kind getKind() { return kind; }
-    public String getMessage() { return message; }
-    public Long getPartnerId() { return partnerId; }
-    public Integer getLevel() { return level; }
+    public Kind getKind() {
+        return kind;
+    }
 
-    @Override public String toString() { return kind + ": " + message; }
+    public String getMessage() {
+        return message;
+    }
+
+    public Long getPartnerId() {
+        return partnerId;
+    }
+
+    public Integer getLevel() {
+        return level;
+    }
+
+    @Override
+    public String toString() {
+        return kind + ": " + message;
+    }
 }

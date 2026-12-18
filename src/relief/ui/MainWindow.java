@@ -10,15 +10,17 @@ import relief.people.UserAccount;
 import relief.people.UserSession;
 
 import javax.swing.*;
+import javax.swing.event.ChangeEvent;
+import javax.swing.event.ChangeListener;
 import java.awt.*;
-import java.util.ArrayList;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
 import java.util.List;
 
-public class MainWindow {
-
-    private final ReliefSystem system;
-    private final JFrame frame = new JFrame("Community Relief Inventory & Volunteer Coordination (prototype)");
-    private final List<ReliefPanel> panels = new ArrayList<>();
+public class MainWindow implements ActionListener, ChangeListener {
+    private ReliefSystem system;
+    private JFrame frame = new JFrame("Community Relief Inventory & Volunteer Coordination (prototype)");
+    private JTabbedPane tabs = new JTabbedPane();
 
     public MainWindow(ReliefSystem system) {
         this.system = system;
@@ -36,41 +38,46 @@ public class MainWindow {
     }
 
     private UserAccount askForAccount() {
-        List<UserAccount> accounts = system.people.listAccounts();
+        List<UserAccount> accounts = system.getPeople().listAccounts();
         JComboBox<UserAccount> choice = new JComboBox<>(accounts.toArray(new UserAccount[0]));
         JPanel panel = new JPanel(new BorderLayout(6, 6));
         panel.add(new JLabel("<html><b>Sign in as</b> (fictional demo accounts, no passwords):</html>"), BorderLayout.NORTH);
         panel.add(choice, BorderLayout.CENTER);
         panel.add(new JLabel("<html><i>Training prototype with fictional data.<br>"
             + "Not a live emergency-response service.</i></html>"), BorderLayout.SOUTH);
-        int answer = JOptionPane.showConfirmDialog(frame.isVisible() ? frame : null, panel, "Community Relief - sign in",
+        Component parent = null;
+        if (frame.isVisible()) {
+            parent = frame;
+        }
+        int answer = JOptionPane.showConfirmDialog(parent, panel, "Community Relief - sign in",
             JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
-        return answer == JOptionPane.OK_OPTION ? (UserAccount) choice.getSelectedItem() : null;
+        if (answer == JOptionPane.OK_OPTION) {
+            return (UserAccount) choice.getSelectedItem();
+        }
+        return null;
     }
 
     private void show(UserAccount account) {
-        Volunteer profile = account.getRole() == Role.VOLUNTEER
-            ? system.people.findVolunteer(account.getVolunteerId()) : null;
+        Volunteer profile = null;
+        if (account.getRole() == Role.VOLUNTEER) {
+            profile = system.getPeople().findVolunteer(account.getVolunteerId());
+        }
         UserSession session = new UserSession(account, profile);
-        SecuredOperations ops = new SecuredOperations(new ReliefCoordinator(system), session, system.audit);
+        SecuredOperations ops = new SecuredOperations(new ReliefCoordinator(system), session, system.getAudit());
 
-        panels.clear();
-        JTabbedPane tabs = new JTabbedPane();
-        addTab(tabs, "Partners & Volunteers", new PeoplePanel(ops, session), session.can(Permission.MANAGE_PEOPLE));
-        addTab(tabs, "Inventory & Donations", new InventoryPanel(ops, session),
+        tabs = new JTabbedPane();
+        addTab("Partners & Volunteers", new PeoplePanel(ops, session), session.can(Permission.MANAGE_PEOPLE));
+        addTab("Inventory & Donations", new InventoryPanel(ops, session),
             session.can(Permission.MANAGE_INVENTORY) || session.can(Permission.RECORD_DONATION));
-        addTab(tabs, "Aid Kits", new KitsPanel(ops, session), session.can(Permission.MANAGE_INVENTORY));
-        addTab(tabs, "Assistance Requests", new RequestsPanel(ops, session),
+        addTab("Aid Kits", new KitsPanel(ops, session), session.can(Permission.MANAGE_INVENTORY));
+        addTab("Assistance Requests", new RequestsPanel(ops, session),
             session.can(Permission.SUBMIT_REQUEST) || session.can(Permission.REVIEW_REQUEST)
                 || account.getRole() == Role.PARTNER_REP);
-        addTab(tabs, "Allocation", new AllocationPanel(ops, session), session.can(Permission.ALLOCATE_STOCK));
-        addTab(tabs, "Dispatch & Delivery", new DispatchPanel(ops, session),
+        addTab("Allocation", new AllocationPanel(ops, session), session.can(Permission.ALLOCATE_STOCK));
+        addTab("Dispatch & Delivery", new DispatchPanel(ops, session),
             session.can(Permission.ASSIGN_DISPATCH) || session.can(Permission.UPDATE_DELIVERY));
-        addTab(tabs, "Notifications & Reports", new ReportsPanel(ops, session), true);
-        tabs.addChangeListener(e -> {
-            Component selected = tabs.getSelectedComponent();
-            if (selected instanceof ReliefPanel) ((ReliefPanel) selected).refresh();
-        });
+        addTab("Notifications & Reports", new ReportsPanel(ops, session), true);
+        tabs.addChangeListener(this);
 
         JPanel header = new JPanel(new BorderLayout());
         header.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 10));
@@ -82,10 +89,7 @@ public class MainWindow {
         JLabel notice = new JLabel("PROTOTYPE - fictional data only - not a live emergency-response service   ");
         notice.setForeground(new Color(0xFF, 0xD5, 0x80));
         JButton switchUser = new JButton("Switch user");
-        switchUser.addActionListener(e -> {
-            UserAccount next = askForAccount();
-            if (next != null) show(next);
-        });
+        switchUser.addActionListener(this);
         JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         right.setOpaque(false);
         right.add(notice);
@@ -104,18 +108,23 @@ public class MainWindow {
         frame.setVisible(true);
     }
 
-    private void addTab(JTabbedPane tabs, String title, ReliefPanel panel, boolean visible) {
+    private void addTab(String title, ReliefPanel panel, boolean visible) {
         if (visible) {
             tabs.addTab(title, panel);
-            panels.add(panel);
         }
     }
 
-    JFrame getFrame() {
-        return frame;
+    @Override
+    public void actionPerformed(ActionEvent event) {
+        UserAccount next = askForAccount();
+        if (next != null) {
+            show(next);
+        }
     }
 
-    List<ReliefPanel> getPanels() {
-        return panels;
+    @Override
+    public void stateChanged(ChangeEvent event) {
+        ReliefPanel selected = (ReliefPanel) tabs.getSelectedComponent();
+        selected.refresh();
     }
 }

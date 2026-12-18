@@ -14,19 +14,16 @@ import relief.people.UserSession;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
-class AllocationPanel extends ReliefPanel {
-
-    private final AllocationPolicy[] policies = {new FifoPolicy(), new UrgencyFirstPolicy(), new FairSharePolicy()};
-    private final DefaultTableModel rows = Ui.model("Request", "Item", "In stock", "Beneficiary", "Urgency",
+public class AllocationPanel extends ReliefPanel {
+    private AllocationPolicy[] policies = {new FifoPolicy(), new UrgencyFirstPolicy(), new FairSharePolicy()};
+    private DefaultTableModel rows = Ui.model("Request", "Item", "In stock", "Beneficiary", "Urgency",
         "Still needed", "FIFO", "Urgency-first", "Fair-share");
-    private final JComboBox<String> choice = new JComboBox<>(new String[]{"FIFO", "Urgency-first", "Fair-share"});
-    private final JLabel summary = new JLabel(" ");
+    private JComboBox<String> choice = new JComboBox<>(new String[]{"FIFO", "Urgency-first", "Fair-share"});
+    private JLabel summary = new JLabel(" ");
 
-    AllocationPanel(ReliefOperations ops, UserSession session) {
+    public AllocationPanel(ReliefOperations ops, UserSession session) {
         super(ops, session);
         choice.setPrototypeDisplayValue("Urgency-first      ");
         choice.setSelectedIndex(1);
@@ -34,8 +31,8 @@ class AllocationPanel extends ReliefPanel {
         JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT));
         top.add(new JLabel("Approved requests compared under each policy. Policy to apply:"));
         top.add(choice);
-        top.add(button("Reserve stock", Permission.ALLOCATE_STOCK, this::commit));
-        top.add(button("Refresh comparison", null, () -> { }));
+        top.add(button("Reserve stock", Permission.ALLOCATE_STOCK));
+        top.add(button("Refresh comparison", null));
 
         add(top, BorderLayout.NORTH);
         add(new JScrollPane(Ui.table(rows)), BorderLayout.CENTER);
@@ -43,46 +40,64 @@ class AllocationPanel extends ReliefPanel {
     }
 
     @Override
-    void refresh() {
-        load(() -> {
-            rows.setRowCount(0);
-            if (!session.can(Permission.ALLOCATE_STOCK)) {
-                summary.setText("Only coordinators can plan allocations.");
-                return;
+    protected void loadData() throws Exception {
+        rows.setRowCount(0);
+        if (!session.can(Permission.ALLOCATE_STOCK)) {
+            summary.setText("Only coordinators can plan allocations.");
+            return;
+        }
+
+        List<AllocationPlan> fifo = ops.previewAllocation(policies[0]);
+        List<AllocationPlan> urgent = ops.previewAllocation(policies[1]);
+        List<AllocationPlan> fair = ops.previewAllocation(policies[2]);
+
+        String text = "";
+        for (AllocationPlan plan : fifo) {
+            int needed = 0;
+            for (AllocationLine line : plan.getLines()) {
+                ReliefRequest request = line.getRequest();
+                needed += request.outstanding();
+                rows.addRow(new Object[]{"#" + request.getId(), plan.getItemName(), plan.getAvailable(),
+                    request.getBeneficiary(), request.getUrgency(), request.outstanding(),
+                    line.getGranted(), findGranted(urgent, request), findGranted(fair, request)});
             }
-            Map<Long, int[]> granted = new HashMap<>();
-            List<AllocationPlan> base = ops.previewAllocation(policies[0]);
-            for (int p = 0; p < policies.length; p++) {
-                for (AllocationPlan plan : ops.previewAllocation(policies[p])) {
-                    for (AllocationLine line : plan.getLines()) {
-                        granted.computeIfAbsent(line.getRequest().id, k -> new int[3])[p] = line.getGranted();
-                    }
+            text += plan.getItemName() + ": need " + needed + ", have " + plan.getAvailable();
+            if (needed > plan.getAvailable()) {
+                text += " <b>(shortage)</b>";
+            }
+            text += " &nbsp;&nbsp; ";
+        }
+        if (fifo.isEmpty()) {
+            text = "No approved requests are waiting for stock.";
+        }
+        summary.setText("<html>" + text + "</html>");
+    }
+
+    private int findGranted(List<AllocationPlan> plans, ReliefRequest request) {
+        for (AllocationPlan plan : plans) {
+            for (AllocationLine line : plan.getLines()) {
+                if (line.getRequest().getId() == request.getId()) {
+                    return line.getGranted();
                 }
             }
-            StringBuilder text = new StringBuilder("<html>");
-            for (AllocationPlan plan : base) {
-                int needed = 0;
-                for (AllocationLine line : plan.getLines()) {
-                    ReliefRequest r = line.getRequest();
-                    int[] g = granted.get(r.id);
-                    needed += r.outstanding();
-                    rows.addRow(new Object[]{"#" + r.id, plan.getItemName(), plan.getAvailable(), r.beneficiary,
-                        r.urgency, r.outstanding(), g[0], g[1], g[2]});
-                }
-                text.append(plan.getItemName()).append(": need ").append(needed).append(", have ")
-                    .append(plan.getAvailable()).append(needed > plan.getAvailable() ? " <b>(shortage)</b>" : "")
-                    .append(" &nbsp;&nbsp; ");
-            }
-            if (base.isEmpty()) text.append("No approved requests are waiting for stock.");
-            summary.setText(text.append("</html>").toString());
-        });
+        }
+        return 0;
+    }
+
+    @Override
+    protected void buttonClicked(String name) throws Exception {
+        if (name.equals("Reserve stock")) {
+            commit();
+        }
     }
 
     private void commit() throws Exception {
         AllocationPolicy policy = policies[choice.getSelectedIndex()];
         int ok = JOptionPane.showConfirmDialog(this, "Reserve stock now using " + policy.getName() + "?",
             "Confirm allocation", JOptionPane.OK_CANCEL_OPTION);
-        if (ok != JOptionPane.OK_OPTION) return;
+        if (ok != JOptionPane.OK_OPTION) {
+            return;
+        }
         List<String> result = ops.commitAllocation(policy);
         JOptionPane.showMessageDialog(this, String.join("\n", result), "Allocation result",
             JOptionPane.INFORMATION_MESSAGE);

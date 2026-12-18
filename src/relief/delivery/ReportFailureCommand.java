@@ -1,9 +1,9 @@
 package relief.delivery;
 
 public class ReportFailureCommand implements DispatchCommand {
-    private final DeliveryService service;
-    private final long deliveryId;
-    private final String reason;
+    private DeliveryService service;
+    private long deliveryId;
+    private String reason;
 
     public ReportFailureCommand(DeliveryService service, long deliveryId, String reason) {
         this.service = service;
@@ -11,7 +11,13 @@ public class ReportFailureCommand implements DispatchCommand {
         this.reason = reason;
     }
 
-    @Override public String describe() { return "Report failure of delivery #" + deliveryId + ": " + reason; }
+    @Override
+    public String describe() {
+        return "Report failure of delivery #" + deliveryId + ": " + reason;
+    }
 
-    @Override public void execute() { service.reportFailure(deliveryId, reason); }
+    @Override
+    public void execute() {
+        service.reportFailure(deliveryId, reason);
+    }
 }

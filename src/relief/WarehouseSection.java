@@ -1,4 +1,3 @@
-
 package relief;
 
 import java.util.ArrayList;
@@ -6,9 +5,8 @@ import java.util.Collections;
 import java.util.List;
 
 public class WarehouseSection implements InventoryComponent {
-
-    private final String name;
-    private final List<StorageLocation> locations = new ArrayList<>();
+    private String name;
+    private List<StorageLocation> locations = new ArrayList<>();
 
     public WarehouseSection(String name) {
         if (name == null || name.trim().isEmpty()) {
@@ -18,31 +16,16 @@ public class WarehouseSection implements InventoryComponent {
         this.name = name.trim();
     }
 
-    // Only StorageLocation objects can be added to a section.
     public void addLocation(StorageLocation location) {
         if (location == null) {
             throw new IllegalArgumentException("Location cannot be null.");
         }
 
         if (locations.contains(location)) {
-            throw new IllegalArgumentException(
-                "Location already exists in this section."
-            );
+            throw new IllegalArgumentException("Location already exists in this section.");
         }
 
         locations.add(location);
-    }
-
-    public void removeLocation(StorageLocation location) {
-        if (!locations.remove(location)) {
-            throw new IllegalArgumentException(
-                "Location does not exist in this section."
-            );
-        }
-    }
-
-    public List<StorageLocation> getLocations() {
-        return Collections.unmodifiableList(locations);
     }
 
     @Override

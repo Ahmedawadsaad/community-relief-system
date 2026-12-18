@@ -4,19 +4,9 @@ import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 
-final class Ui {
-
-    interface Action {
-        void run() throws Exception;
-    }
-
-    private Ui() {
-    }
-
+class Ui {
     static DefaultTableModel model(String... columns) {
-        return new DefaultTableModel(columns, 0) {
-            @Override public boolean isCellEditable(int row, int column) { return false; }
-        };
+        return new ReadOnlyTableModel(columns);
     }
 
     static JTable table(DefaultTableModel model) {
@@ -28,27 +18,38 @@ final class Ui {
         return table;
     }
 
-    static boolean run(Component parent, Action action) {
-        try {
-            action.run();
-            return true;
-        } catch (Exception e) {
-            String message = e.getMessage() == null ? e.toString() : e.getMessage();
-            String title = e instanceof SecurityException ? "Not allowed" : "Could not complete";
-            JOptionPane.showMessageDialog(parent, message, title, JOptionPane.WARNING_MESSAGE);
-            return false;
+    static void showError(Component parent, Exception error) {
+        String title = "Could not complete";
+        if (error instanceof SecurityException) {
+            title = "Not allowed";
         }
+        String message = error.getMessage();
+        if (message == null) {
+            message = error.toString();
+        }
+        JOptionPane.showMessageDialog(parent, message, title, JOptionPane.WARNING_MESSAGE);
+    }
+
+    static String yesOrNo(boolean value) {
+        if (value) {
+            return "Yes";
+        }
+        return "No";
     }
 
     static Object selected(JTable table, String what) {
         int row = table.getSelectedRow();
-        if (row < 0) throw new IllegalArgumentException("Select a " + what + " first.");
+        if (row < 0) {
+            throw new IllegalArgumentException("Select a " + what + " first.");
+        }
         return table.getValueAt(row, 0);
     }
 
     static String ask(Component parent, String question) {
         String answer = JOptionPane.showInputDialog(parent, question);
-        if (answer == null) throw new IllegalArgumentException("Cancelled.");
+        if (answer == null) {
+            throw new IllegalArgumentException("Cancelled.");
+        }
         return answer.trim();
     }
 
@@ -70,26 +71,28 @@ final class Ui {
 
     static JPanel form(Object... labelsAndFields) {
         JPanel form = new JPanel(new GridBagLayout());
-        GridBagConstraints c = new GridBagConstraints();
-        c.insets = new Insets(3, 4, 3, 4);
-        c.anchor = GridBagConstraints.WEST;
+        GridBagConstraints position = new GridBagConstraints();
+        position.insets = new Insets(3, 4, 3, 4);
+        position.anchor = GridBagConstraints.WEST;
         for (int i = 0; i < labelsAndFields.length; i += 2) {
-            c.gridy = i / 2;
-            c.gridx = 0;
-            c.weightx = 0;
-            c.fill = GridBagConstraints.NONE;
-            form.add(new JLabel(labelsAndFields[i].toString()), c);
-            c.gridx = 1;
-            c.weightx = 1;
-            c.fill = GridBagConstraints.HORIZONTAL;
-            form.add((Component) labelsAndFields[i + 1], c);
+            position.gridy = i / 2;
+            position.gridx = 0;
+            position.weightx = 0;
+            position.fill = GridBagConstraints.NONE;
+            form.add(new JLabel(labelsAndFields[i].toString()), position);
+            position.gridx = 1;
+            position.weightx = 1;
+            position.fill = GridBagConstraints.HORIZONTAL;
+            form.add((Component) labelsAndFields[i + 1], position);
         }
         return form;
     }
 
     static JPanel buttons(JButton... buttons) {
         JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
-        for (JButton b : buttons) row.add(b);
+        for (JButton button : buttons) {
+            row.add(button);
+        }
         return row;
     }
 
