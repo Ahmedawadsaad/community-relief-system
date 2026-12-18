@@ -1,5 +1,7 @@
 package relief;
 
+import relief.dispatch.DispatchDemo;
+
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
@@ -27,8 +29,15 @@ public final class App {
         form.add(new JLabel("Request details")); form.add(details);
         JButton submit = new JButton("Submit request");
         JButton process = new JButton("Process selected request");
+        JButton dispatch = new JButton("Volunteer Matching & Dispatch");
         JPanel actions = new JPanel();
-        actions.add(submit); actions.add(process);
+
+actions.add(submit);
+actions.add(process);
+actions.add(dispatch);
+dispatch.addActionListener(e -> {
+    new DispatchDemo();
+});
         submit.addActionListener(e -> execute(() -> {
             facade.submitRequest((ReliefRequest.Type) type.getSelectedItem(), name.getText(), details.getText());
             name.setText(""); details.setText("");
