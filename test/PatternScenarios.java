@@ -31,7 +31,6 @@ import java.nio.file.Path;
 import java.util.List;
 
 public class PatternScenarios {
-
     private static int passed = 0, failed = 0;
 
     public static void main(String[] args) throws Exception {
@@ -46,10 +45,10 @@ public class PatternScenarios {
         long hopeBridge = partnerId(system, "Hope Bridge Shelter Network");
 
         section("1. Factory Method - each request type creates its own product");
-        ReliefRequest hygiene = system.requests.submitRequest(ReliefRequest.Type.HYGIENE,
+        ReliefRequest hygiene = system.getRequests().submitRequest(ReliefRequest.Type.HYGIENE,
             new RequestData(kitchen, "Scenario Family", "Test", Urgency.HIGH, 2, "", 2));
         check("HYGIENE request is a hygiene product", hygiene.type() == ReliefRequest.Type.HYGIENE);
-        check("default item comes from the product", hygiene.itemName.equals("Hygiene Kit"));
+        check("default item comes from the product", hygiene.getItemName().equals("Hygiene Kit"));
         check("required skill comes from the product", hygiene.requiredSkill() == Skill.HYGIENE_SUPPORT);
 
         section("2. Builder - kits are built from components and stock is reserved");
@@ -58,8 +57,7 @@ public class PatternScenarios {
         sara.assembleKits("Hygiene Kit", 2);
         check("4 soap bars used", qty(system, "Soap Bar") == soapBefore - 4);
         check("2 hygiene kits added", qty(system, "Hygiene Kit") == kitsBefore + 2);
-        check("cannot build more kits than the stock allows",
-            fails(() -> sara.assembleKits("Shelter Kit", 999)));
+        check("cannot build more kits than the stock allows", fails(() -> sara.assembleKits("Shelter Kit", 999)));
         check("failed build rolled back blankets", qty(system, "Blanket") == 22);
 
         section("3. Prototype - a kit definition is copied into a variant");
@@ -72,9 +70,11 @@ public class PatternScenarios {
                 && find(sara.listKits(), "Family Food Kit").getComponents().size() == original.getComponents().size());
 
         section("4. Composite - warehouse totals come from the whole tree");
-        Warehouse main = system.inventory.getAllWarehouses().get(0);
+        Warehouse main = system.getInventory().getAllWarehouses().get(0);
         int sum = 0;
-        for (InventoryComponent child : main.getChildren()) sum += child.getTotalQuantity();
+        for (InventoryComponent child : main.getChildren()) {
+            sum += child.getTotalQuantity();
+        }
         check("warehouse total = sum of its sections", main.getTotalQuantity() == sum);
         check("leaf items have no children", main.getChildren().get(0).getChildren().get(0)
             .getChildren().get(0).getChildren().isEmpty());
@@ -96,11 +96,11 @@ public class PatternScenarios {
         check("inactive partner check", fails(() -> sara.submitRequest(ReliefRequest.Type.FOOD,
             new RequestData(kitchen, "Someone", "x", Urgency.LOW, 1, "", 1))));
         sara.setPartnerActive(kitchen, true);
-        ReliefRequest dup = system.requests.submitRequest(ReliefRequest.Type.HYGIENE,
+        ReliefRequest dup = system.getRequests().submitRequest(ReliefRequest.Type.HYGIENE,
             new RequestData(kitchen, "Scenario Family", "again", Urgency.LOW, 2, "", 1));
-        check("duplicate open request found on review", sara.verifyRequest(dup.id).startsWith("Duplicate"));
-        sara.rejectRequest(dup.id, "Duplicate of #" + hygiene.id);
-        check("rejection keeps the reason", system.requests.findRequest(dup.id).reason.startsWith("Duplicate"));
+        check("duplicate open request found on review", sara.verifyRequest(dup.getId()).startsWith("Duplicate"));
+        sara.rejectRequest(dup.getId(), "Duplicate of #" + hygiene.getId());
+        check("rejection keeps the reason", system.getRequests().findRequest(dup.getId()).getReason().startsWith("Duplicate"));
 
         section("7. Strategy - FIFO / urgency-first / fair-share give different allocations");
         int[] fifo = shelterPlan(sara, new FifoPolicy());
@@ -120,15 +120,19 @@ public class PatternScenarios {
 
         section("9. Proxy - roles limit what each account can do");
         SecuredOperations donor = signIn(system, coordinator, "mona");
-        check("donor cannot approve requests", denied(() -> donor.approveRequest(hygiene.id)));
+        check("donor cannot approve requests", denied(() -> donor.approveRequest(hygiene.getId())));
         SecuredOperations rami = signIn(system, coordinator, "rck");
         boolean onlyOwn = true;
-        for (ReliefRequest r : rami.listRequests()) if (r.partnerId == null || r.partnerId != kitchen) onlyOwn = false;
+        for (ReliefRequest r : rami.listRequests()) {
+            if (r.getPartnerId() == null || r.getPartnerId() != kitchen) {
+                onlyOwn = false;
+            }
+        }
         check("partner rep only sees own requests", onlyOwn && !rami.listRequests().isEmpty());
         check("partner rep cannot submit for another partner", denied(() -> rami.submitRequest(ReliefRequest.Type.FOOD,
             new RequestData(hopeBridge, "X", "y", Urgency.LOW, 1, "", 1))));
         SecuredOperations omar = signIn(system, coordinator, "omar");
-        check("volunteer with REVIEW duty may verify requests", !omar.verifyRequest(hygiene.id).isEmpty());
+        check("volunteer with REVIEW duty may verify requests", !omar.verifyRequest(hygiene.getId()).isEmpty());
 
         section("10. State - delivery lifecycle with cancel and retry");
         List<String> assigned = sara.autoAssign(new SkillBasedMatchingStrategy());
@@ -139,10 +143,10 @@ public class PatternScenarios {
         sara.confirmPickup(d.getId());
         sara.reportFailure(d.getId(), "Road closed");
         check("failed delivery frees the volunteer",
-            system.people.findVolunteer(d.getVolunteer().getId()).isAvailable());
+            system.getPeople().findVolunteer(d.getVolunteer().getId()).isAvailable());
         sara.retryDelivery(d.getId());
-        check("retry returns the delivery to Pending", system.deliveries.find(d.getId()).getStatus().equals("Pending")
-            && system.deliveries.find(d.getId()).getAttempts() == 2);
+        check("retry returns the delivery to Pending", system.getDeliveries().find(d.getId()).getStatus().equals("Pending")
+            && system.getDeliveries().find(d.getId()).getAttempts() == 2);
         int kitsBeforeCancel = qty(system, d.getItemName());
         sara.cancelDelivery(d.getId(), "Family relocated");
         check("cancel returns stock", qty(system, d.getItemName()) == kitsBeforeCancel + d.getQuantity());
@@ -151,24 +155,31 @@ public class PatternScenarios {
         sara.schedulePickup(e.getId(), "2027-01-06 09:30");
         sara.confirmPickup(e.getId());
         sara.confirmHandoff(e.getId(), "Head of household");
-        check("handoff confirmed", system.deliveries.find(e.getId()).getStatus().equals("Delivered"));
+        check("handoff confirmed", system.getDeliveries().find(e.getId()).getStatus().equals("Delivered"));
 
         section("11. Command - every dispatch action is audited");
         int before = sara.auditLog().size();
         check("invalid action is refused", fails(() -> sara.retryDelivery(e.getId())));
         List<AuditEntry> log = sara.auditLog();
-        check("refused action recorded", log.size() == before + 1 && log.get(0).outcome.startsWith("REFUSED"));
+        check("refused action recorded", log.size() == before + 1 && log.get(0).getOutcome().startsWith("REFUSED"));
         boolean hasHandoff = false;
-        for (AuditEntry entry : log) if (entry.action.startsWith("Confirm handoff")) hasHandoff = true;
-        check("handoff recorded with who did it", hasHandoff && log.get(0).actor.contains("Coordinator"));
+        for (AuditEntry entry : log) {
+            if (entry.getAction().startsWith("Confirm handoff")) {
+                hasHandoff = true;
+            }
+        }
+        check("handoff recorded with who did it", hasHandoff && log.get(0).getActor().contains("Coordinator"));
 
         section("12. Observer - partners and coordinators are notified");
-        check("partner sees its own updates", !system.partnerNotifier.getNotificationsFor(hopeBridge).isEmpty());
+        check("partner sees its own updates", !system.getPartnerNotifier().getNotificationsFor(hopeBridge).isEmpty());
         boolean onlyTheirs = true;
-        for (ReliefEvent ev : system.partnerNotifier.getNotificationsFor(hopeBridge))
-            if (ev.getPartnerId() != hopeBridge) onlyTheirs = false;
+        for (ReliefEvent ev : system.getPartnerNotifier().getNotificationsFor(hopeBridge)) {
+            if (ev.getPartnerId() != hopeBridge) {
+                onlyTheirs = false;
+            }
+        }
         check("partner only gets their own updates", onlyTheirs);
-        check("shortage escalated", !system.escalator.getAlerts().isEmpty());
+        check("shortage escalated", !system.getEscalator().getAlerts().isEmpty());
         check("event log stored for the reports screen", sara.notifications().contains("DELIVERY_DONE"));
         check("operations report lists delivery outcomes", sara.operationsReport().contains("Delivered"));
 
@@ -176,44 +187,60 @@ public class PatternScenarios {
         System.out.println("=================================");
         System.out.println("RESULT: " + passed + " passed, " + failed + " failed");
         System.out.println("=================================");
-        if (failed > 0) System.exit(1);
+        if (failed > 0) {
+            System.exit(1);
+        }
     }
 
-    interface Step { void run() throws Exception; }
+    interface Step {
+        void run() throws Exception;
+    }
 
     static SecuredOperations signIn(ReliefSystem s, ReliefCoordinator c, String username) {
-        for (UserAccount a : s.people.listAccounts()) {
+        for (UserAccount a : s.getPeople().listAccounts()) {
             if (a.getUsername().equals(username)) {
                 UserSession session = new UserSession(a, a.getRole() == Role.VOLUNTEER
-                    ? s.people.findVolunteer(a.getVolunteerId()) : null);
-                return new SecuredOperations(new ReliefCoordinator(s), session, s.audit);
+                    ? s.getPeople().findVolunteer(a.getVolunteerId()) : null);
+                return new SecuredOperations(new ReliefCoordinator(s), session, s.getAudit());
             }
         }
         throw new IllegalArgumentException(username);
     }
 
     static long partnerId(ReliefSystem s, String name) {
-        for (PartnerOrganization p : s.people.listPartners()) if (p.getName().equals(name)) return p.getId();
+        for (PartnerOrganization p : s.getPeople().listPartners()) {
+            if (p.getName().equals(name)) {
+                return p.getId();
+            }
+        }
         throw new IllegalArgumentException(name);
     }
 
     static int qty(ReliefSystem s, String item) {
-        return s.inventory.getItemQuantity(s.inventory.findItemIdByName(item));
+        return s.getInventory().getItemQuantity(s.getInventory().findItemIdByName(item));
     }
 
     static KitDefinition find(List<KitDefinition> kits, String name) {
-        for (KitDefinition k : kits) if (k.getName().equals(name)) return k;
+        for (KitDefinition k : kits) {
+            if (k.getName().equals(name)) {
+                return k;
+            }
+        }
         throw new IllegalArgumentException(name);
     }
 
     static int[] shelterPlan(SecuredOperations ops, AllocationPolicy policy) throws Exception {
         int[] result = new int[4];
         for (AllocationPlan plan : ops.previewAllocation(policy)) {
-            if (!plan.getItemName().equals("Shelter Kit")) continue;
+            if (!plan.getItemName().equals("Shelter Kit")) {
+                continue;
+            }
             for (AllocationLine line : plan.getLines()) {
-                String who = line.getRequest().beneficiary;
+                String who = line.getRequest().getBeneficiary();
                 int i = who.startsWith("Mira") ? 0 : who.startsWith("Tamer") ? 1 : who.startsWith("Rana") ? 2 : -1;
-                if (i >= 0) result[i] = line.getGranted();
+                if (i >= 0) {
+                    result[i] = line.getGranted();
+                }
             }
             result[3] = plan.getTotalGranted();
         }
@@ -221,22 +248,47 @@ public class PatternScenarios {
     }
 
     static Delivery firstWithStatus(SecuredOperations ops, String status) {
-        for (Delivery d : ops.listDeliveries()) if (d.getStatus().equals(status)) return d;
+        for (Delivery d : ops.listDeliveries()) {
+            if (d.getStatus().equals(status)) {
+                return d;
+            }
+        }
         throw new IllegalStateException("No delivery in state " + status);
     }
 
     static boolean fails(Step step) {
-        try { step.run(); return false; } catch (SecurityException e) { return false; } catch (Exception e) { return true; }
+        try {
+            step.run();
+            return false;
+        } catch (SecurityException e) {
+            return false;
+        } catch (Exception e) {
+            return true;
+        }
     }
 
     static boolean denied(Step step) {
-        try { step.run(); return false; } catch (SecurityException e) { return true; } catch (Exception e) { return false; }
+        try {
+            step.run();
+            return false;
+        } catch (SecurityException e) {
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
-    static void section(String title) { System.out.println("\n--- " + title + " ---"); }
+    static void section(String title) {
+        System.out.println("\n--- " + title + " ---");
+    }
 
     static void check(String name, boolean ok) {
-        if (ok) { passed++; System.out.println("  [PASS] " + name); }
-        else    { failed++; System.out.println("  [FAIL] " + name); }
+        if (ok) {
+            passed++;
+            System.out.println("  [PASS] " + name);
+        } else {
+            failed++;
+            System.out.println("  [FAIL] " + name);
+        }
     }
 }

@@ -5,17 +5,12 @@ import java.util.EnumSet;
 import java.util.Set;
 
 public class DispatchRequest {
+    private String requestId;
+    private String description;
+    private Set<Skill> requiredSkills;
+    private Urgency urgency;
 
-    private final String requestId;
-    private final String description;
-    private final Set<Skill> requiredSkills;
-    private final Urgency urgency;
-
-    public DispatchRequest(String requestId,
-                           String description,
-                           Set<Skill> requiredSkills,
-                           Urgency urgency) {
-
+    public DispatchRequest(String requestId, String description, Set<Skill> requiredSkills, Urgency urgency) {
         if (requestId == null || requestId.trim().isEmpty()) {
             throw new IllegalArgumentException("Request ID is required.");
         }
@@ -52,9 +47,5 @@ public class DispatchRequest {
 
     public Urgency getUrgency() {
         return urgency;
-    }
-
-    public boolean requiresSkill(Skill skill) {
-        return requiredSkills.contains(skill);
     }
 }

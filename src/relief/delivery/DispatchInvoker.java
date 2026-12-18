@@ -3,8 +3,7 @@ package relief.delivery;
 import relief.audit.AuditLog;
 
 public class DispatchInvoker {
-
-    private final AuditLog auditLog;
+    private AuditLog auditLog;
 
     public DispatchInvoker(AuditLog auditLog) {
         this.auditLog = auditLog;

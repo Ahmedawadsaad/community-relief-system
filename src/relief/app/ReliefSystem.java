@@ -24,21 +24,20 @@ import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.Arrays;
 
-public final class ReliefSystem {
-
-    public final ReliefEventPublisher publisher = new ReliefEventPublisher();
-    public final PartnerNotifier partnerNotifier;
-    public final ShortageEscalator escalator = new ShortageEscalator(5);
-    public final EventStore eventStore;
-    public final PeopleRepository people;
-    public final ReliefRequestFacade requests;
-    public final InventoryService inventory;
-    public final DonationService donations;
-    public final KitService kits;
-    public final DeliveryService deliveries;
-    public final AllocationService allocation;
-    public final AuditLog audit;
-    public final ReportService reports;
+public class ReliefSystem {
+    private ReliefEventPublisher publisher = new ReliefEventPublisher();
+    private PartnerNotifier partnerNotifier;
+    private ShortageEscalator escalator = new ShortageEscalator(5);
+    private EventStore eventStore;
+    private PeopleRepository people;
+    private ReliefRequestFacade requests;
+    private InventoryService inventory;
+    private DonationService donations;
+    private KitService kits;
+    private DeliveryService deliveries;
+    private AllocationService allocation;
+    private AuditLog audit;
+    private ReportService reports;
 
     public ReliefSystem(Path file) throws SQLException {
         Database db = new Database(file);
@@ -65,5 +64,49 @@ public final class ReliefSystem {
         audit = new AuditLog(db);
         reports = new ReportService(inventory, requests, publisher, partnerNotifier, escalator);
         reports.connect(deliveries, donations, eventStore);
+    }
+
+    public PartnerNotifier getPartnerNotifier() {
+        return partnerNotifier;
+    }
+
+    public ShortageEscalator getEscalator() {
+        return escalator;
+    }
+
+    public PeopleRepository getPeople() {
+        return people;
+    }
+
+    public ReliefRequestFacade getRequests() {
+        return requests;
+    }
+
+    public InventoryService getInventory() {
+        return inventory;
+    }
+
+    public DonationService getDonations() {
+        return donations;
+    }
+
+    public KitService getKits() {
+        return kits;
+    }
+
+    public DeliveryService getDeliveries() {
+        return deliveries;
+    }
+
+    public AllocationService getAllocation() {
+        return allocation;
+    }
+
+    public AuditLog getAudit() {
+        return audit;
+    }
+
+    public ReportService getReports() {
+        return reports;
     }
 }

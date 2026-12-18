@@ -1,11 +1,26 @@
-
 package relief.donations;
 
-public interface AidPackageBuilder {
+import java.util.ArrayList;
+import java.util.List;
 
-    void reset();
+public abstract class AidPackageBuilder {
+    protected List<AidItem> items = new ArrayList<>();
 
-    void addItem(AidItem item);
+    public void reset() {
+        items.clear();
+    }
 
-    AidPackage build();
+    public void addItem(AidItem item) {
+        if (item == null) {
+            throw new IllegalArgumentException("Aid item cannot be null.");
+        }
+        for (AidItem existing : items) {
+            if (existing.getInventoryItemId() == item.getInventoryItemId()) {
+                throw new IllegalArgumentException("Duplicate inventory item ID: " + item.getInventoryItemId());
+            }
+        }
+        items.add(item);
+    }
+
+    public abstract AidPackage build();
 }

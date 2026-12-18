@@ -12,8 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class KitRepository {
-
-    private final Database db;
+    private Database db;
 
     public KitRepository(Database db) {
         this.db = db;
@@ -24,11 +23,11 @@ public class KitRepository {
     }
 
     public void save(KitDefinition kit) {
-        try (Connection c = db.open()) {
-            c.setAutoCommit(false);
-            try (PreparedStatement del = c.prepareStatement("DELETE FROM kit_definitions WHERE name=?");
-                 PreparedStatement kitRow = c.prepareStatement("INSERT INTO kit_definitions(name, type) VALUES (?,?)");
-                 PreparedStatement part = c.prepareStatement(
+        try (Connection connection = db.open()) {
+            connection.setAutoCommit(false);
+            try (PreparedStatement del = connection.prepareStatement("DELETE FROM kit_definitions WHERE name=?");
+                 PreparedStatement kitRow = connection.prepareStatement("INSERT INTO kit_definitions(name, type) VALUES (?,?)");
+                 PreparedStatement part = connection.prepareStatement(
                      "INSERT INTO kit_components(kit_name, item_name, quantity) VALUES (?,?,?)")) {
                 del.setString(1, kit.getName());
                 del.executeUpdate();
@@ -41,9 +40,9 @@ public class KitRepository {
                     part.setInt(3, component.getQuantity());
                     part.executeUpdate();
                 }
-                c.commit();
+                connection.commit();
             } catch (SQLException e) {
-                c.rollback();
+                connection.rollback();
                 throw e;
             }
         } catch (SQLException e) {
@@ -53,19 +52,24 @@ public class KitRepository {
 
     public boolean exists(String name) {
         for (KitDefinition kit : listKits()) {
-            if (kit.getName().equalsIgnoreCase(name.trim())) return true;
+            if (kit.getName().equalsIgnoreCase(name.trim())) {
+                return true;
+            }
         }
         return false;
     }
 
     public List<KitDefinition> listKits() {
         List<KitDefinition> kits = new ArrayList<>();
-        try (Connection c = db.open(); Statement s = c.createStatement();
-             ResultSet r = s.executeQuery("SELECT * FROM kit_definitions ORDER BY name")) {
+        try (Connection connection = db.open();
+             Statement statement = connection.createStatement();
+             ResultSet result = statement.executeQuery("SELECT * FROM kit_definitions ORDER BY name")) {
             List<String[]> rows = new ArrayList<>();
-            while (r.next()) rows.add(new String[]{r.getString("name"), r.getString("type")});
+            while (result.next()) {
+                rows.add(new String[]{result.getString("name"), result.getString("type")});
+            }
             for (String[] row : rows) {
-                kits.add(new KitDefinition(row[0], ReliefRequest.Type.valueOf(row[1]), components(c, row[0])));
+                kits.add(new KitDefinition(row[0], ReliefRequest.Type.valueOf(row[1]), components(connection, row[0])));
             }
         } catch (SQLException e) {
             throw new IllegalStateException(e.getMessage(), e);
@@ -75,18 +79,22 @@ public class KitRepository {
 
     public KitDefinition find(String name) {
         for (KitDefinition kit : listKits()) {
-            if (kit.getName().equals(name)) return kit;
+            if (kit.getName().equals(name)) {
+                return kit;
+            }
         }
         throw new IllegalArgumentException("Kit not found: " + name);
     }
 
-    private List<KitComponent> components(Connection c, String kitName) throws SQLException {
+    private List<KitComponent> components(Connection connection, String kitName) throws SQLException {
         List<KitComponent> list = new ArrayList<>();
-        try (PreparedStatement p = c.prepareStatement(
+        try (PreparedStatement statement = connection.prepareStatement(
                 "SELECT item_name, quantity FROM kit_components WHERE kit_name=? ORDER BY rowid")) {
-            p.setString(1, kitName);
-            try (ResultSet r = p.executeQuery()) {
-                while (r.next()) list.add(new KitComponent(r.getString(1), r.getInt(2)));
+            statement.setString(1, kitName);
+            try (ResultSet result = statement.executeQuery()) {
+                while (result.next()) {
+                    list.add(new KitComponent(result.getString(1), result.getInt(2)));
+                }
             }
         }
         return list;

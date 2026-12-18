@@ -1,4 +1,3 @@
-
 package relief;
 
 import java.util.List;
@@ -7,10 +6,9 @@ import relief.notify.ReliefEvent;
 import relief.notify.ReliefEventPublisher;
 
 public class InventoryService {
-
-    private final InventoryRepository repository;
-    private final ReliefEventPublisher publisher;
-    private final int lowStockLevel;
+    private InventoryRepository repository;
+    private ReliefEventPublisher publisher;
+    private int lowStockLevel;
 
     public InventoryService(InventoryRepository repository) {
         this(repository, null, 5);
@@ -54,10 +52,6 @@ public class InventoryService {
         return repository.findItemIdByName(name);
     }
 
-    public long findLocationId(String warehouse, String section, String location) {
-        return repository.findLocationId(warehouse, section, location);
-    }
-
     public String getItemName(long itemId) {
         return repository.getItemName(itemId);
     }
@@ -65,14 +59,6 @@ public class InventoryService {
     public void updateStock(long itemId, int newQuantity) {
         repository.updateStock(itemId, newQuantity);
         checkLowStock(itemId);
-    }
-
-    public boolean hasAvailableStock(long itemId, int quantity) {
-        if (quantity <= 0) {
-            throw new IllegalArgumentException("Quantity must be positive.");
-        }
-
-        return repository.getItemQuantity(itemId) >= quantity;
     }
 
     public void reserveStock(long itemId, int quantity) {
@@ -101,7 +87,9 @@ public class InventoryService {
     }
 
     private void checkLowStock(long itemId) {
-        if (publisher == null) return;
+        if (publisher == null) {
+            return;
+        }
         int left = repository.getItemQuantity(itemId);
         if (left <= lowStockLevel) {
             publisher.publish(new ReliefEvent(ReliefEvent.Kind.STOCK_LOW,

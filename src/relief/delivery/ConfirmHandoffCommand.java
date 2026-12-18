@@ -3,9 +3,9 @@ package relief.delivery;
 import java.sql.SQLException;
 
 public class ConfirmHandoffCommand implements DispatchCommand {
-    private final DeliveryService service;
-    private final long deliveryId;
-    private final String recipient;
+    private DeliveryService service;
+    private long deliveryId;
+    private String recipient;
 
     public ConfirmHandoffCommand(DeliveryService service, long deliveryId, String recipient) {
         this.service = service;
@@ -13,7 +13,13 @@ public class ConfirmHandoffCommand implements DispatchCommand {
         this.recipient = recipient;
     }
 
-    @Override public String describe() { return "Confirm handoff of delivery #" + deliveryId + " to " + recipient; }
+    @Override
+    public String describe() {
+        return "Confirm handoff of delivery #" + deliveryId + " to " + recipient;
+    }
 
-    @Override public void execute() throws SQLException { service.confirmHandoff(deliveryId, recipient); }
+    @Override
+    public void execute() throws SQLException {
+        service.confirmHandoff(deliveryId, recipient);
+    }
 }

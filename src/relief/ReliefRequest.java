@@ -4,38 +4,40 @@ import relief.dispatch.Skill;
 import relief.dispatch.Urgency;
 
 public abstract class ReliefRequest {
-    public enum Type { FOOD, HYGIENE, SHELTER, MEDICAL }
-    public enum Status { SUBMITTED, APPROVED, REJECTED, PARTIALLY_ALLOCATED, ALLOCATED, DELIVERED, PROCESSED }
-
-    public final long id;
-    public final String beneficiary, details;
-    public final Status status;
-    public final Long partnerId;
-    public final Urgency urgency;
-    public final int householdSize;
-    public final String itemName;
-    public final int quantity;
-    public final int allocated;
-    public final String reason;
-    public final String createdAt;
-
-    ReliefRequest(long id, String beneficiary, String details, Status status) {
-        this(id, new RequestData(beneficiary, details), status, 0, "", "");
+    public enum Type {
+        FOOD, HYGIENE, SHELTER, MEDICAL
     }
 
-    ReliefRequest(long id, RequestData data, Status status, int allocated, String reason, String createdAt) {
+    public enum Status {
+        SUBMITTED, APPROVED, REJECTED, PARTIALLY_ALLOCATED, ALLOCATED, DELIVERED, PROCESSED
+    }
+
+    private long id;
+    private Long partnerId;
+    private String beneficiary;
+    private String details;
+    private Urgency urgency;
+    private int householdSize;
+    private String itemName;
+    private int quantity;
+    private Status status;
+    private int allocated;
+    private String reason;
+    private String createdAt;
+
+    public ReliefRequest(long id, RequestData data, Status status, int allocated, String reason, String createdAt) {
         this.id = id;
-        this.beneficiary = data.beneficiary;
-        this.details = data.details;
+        this.partnerId = data.getPartnerId();
+        this.beneficiary = data.getBeneficiary();
+        this.details = data.getDetails();
+        this.urgency = data.getUrgency();
+        this.householdSize = data.getHouseholdSize();
+        this.itemName = data.getItemName();
+        this.quantity = data.getQuantity();
         this.status = status;
-        this.partnerId = data.partnerId;
-        this.urgency = data.urgency;
-        this.householdSize = data.householdSize;
-        this.itemName = data.itemName;
-        this.quantity = data.quantity;
         this.allocated = allocated;
-        this.reason = reason == null ? "" : reason;
-        this.createdAt = createdAt == null ? "" : createdAt;
+        this.reason = reason;
+        this.createdAt = createdAt;
     }
 
     public abstract Type type();
@@ -46,9 +48,65 @@ public abstract class ReliefRequest {
 
     public abstract int maxUnitsPerPerson();
 
-    public int outstanding() { return Math.max(0, quantity - allocated); }
+    public int outstanding() {
+        if (allocated >= quantity) {
+            return 0;
+        }
+        return quantity - allocated;
+    }
 
     public boolean isOpenForAllocation() {
-        return (status == Status.APPROVED || status == Status.PARTIALLY_ALLOCATED) && outstanding() > 0;
+        if (status == Status.APPROVED || status == Status.PARTIALLY_ALLOCATED) {
+            return outstanding() > 0;
+        }
+        return false;
+    }
+
+    public long getId() {
+        return id;
+    }
+
+    public Long getPartnerId() {
+        return partnerId;
+    }
+
+    public String getBeneficiary() {
+        return beneficiary;
+    }
+
+    public String getDetails() {
+        return details;
+    }
+
+    public Urgency getUrgency() {
+        return urgency;
+    }
+
+    public int getHouseholdSize() {
+        return householdSize;
+    }
+
+    public String getItemName() {
+        return itemName;
+    }
+
+    public int getQuantity() {
+        return quantity;
+    }
+
+    public Status getStatus() {
+        return status;
+    }
+
+    public int getAllocated() {
+        return allocated;
+    }
+
+    public String getReason() {
+        return reason;
+    }
+
+    public String getCreatedAt() {
+        return createdAt;
     }
 }

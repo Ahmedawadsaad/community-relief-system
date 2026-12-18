@@ -4,11 +4,8 @@ import relief.InventoryService;
 import relief.ReliefRequest;
 import relief.ReliefRequestFacade;
 import relief.dispatch.DispatchRequest;
-import relief.dispatch.MatchingEngine;
-import relief.dispatch.MatchingResult;
 import relief.dispatch.MatchingStrategy;
 import relief.dispatch.Volunteer;
-import relief.dispatch.VolunteerAssignment;
 import relief.dispatch.VolunteerMatchingService;
 import relief.notify.ReliefEvent;
 import relief.notify.ReliefEventPublisher;
@@ -19,14 +16,14 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 
 public class DeliveryService {
-
-    private final DeliveryRepository repository;
-    private final PeopleRepository people;
-    private final ReliefRequestFacade requests;
-    private final InventoryService inventory;
-    private final ReliefEventPublisher publisher;
+    private DeliveryRepository repository;
+    private PeopleRepository people;
+    private ReliefRequestFacade requests;
+    private InventoryService inventory;
+    private ReliefEventPublisher publisher;
 
     public DeliveryService(DeliveryRepository repository, PeopleRepository people,
                            ReliefRequestFacade requests, InventoryService inventory,
@@ -39,7 +36,7 @@ public class DeliveryService {
     }
 
     public Delivery createDelivery(ReliefRequest request, long itemId, int quantity) {
-        return repository.create(request.id, request.partnerId, itemId, request.itemName, quantity);
+        return repository.create(request.getId(), request.getPartnerId(), itemId, request.getItemName(), quantity);
     }
 
     public List<Delivery> listDeliveries() {
@@ -55,101 +52,100 @@ public class DeliveryService {
         if (!volunteer.hasDuty(DutyRole.DISPATCH)) {
             throw new IllegalArgumentException(volunteer.getName() + " does not have the DISPATCH duty.");
         }
-        Delivery d = repository.find(deliveryId);
-        d.assignTo(volunteer);
-        repository.save(d);
-        publish(ReliefEvent.Kind.VOLUNTEER_ASSIGNED, d,
-            volunteer.getName() + " will deliver " + describe(d));
+        Delivery delivery = repository.find(deliveryId);
+        delivery.assignTo(volunteer);
+        repository.save(delivery);
+        publish(ReliefEvent.Kind.VOLUNTEER_ASSIGNED, delivery, volunteer.getName() + " will deliver " + describe(delivery));
     }
 
     public void schedulePickup(long deliveryId, String time) {
-        Delivery d = repository.find(deliveryId);
-        d.schedulePickup(time);
-        repository.save(d);
-        publish(ReliefEvent.Kind.PICKUP_SCHEDULED, d, "Pickup for " + describe(d) + " at " + d.getPickupTime());
+        Delivery delivery = repository.find(deliveryId);
+        delivery.schedulePickup(time);
+        repository.save(delivery);
+        publish(ReliefEvent.Kind.PICKUP_SCHEDULED, delivery, "Pickup for " + describe(delivery) + " at " + delivery.getPickupTime());
     }
 
     public void confirmPickup(long deliveryId) {
-        Delivery d = repository.find(deliveryId);
-        d.confirmPickup();
-        repository.save(d);
+        Delivery delivery = repository.find(deliveryId);
+        delivery.confirmPickup();
+        repository.save(delivery);
     }
 
     public void confirmHandoff(long deliveryId, String recipient) throws SQLException {
-        Delivery d = repository.find(deliveryId);
-        d.confirmHandoff(recipient);
-        repository.save(d);
-        publish(ReliefEvent.Kind.DELIVERY_DONE, d, describe(d) + " handed to " + recipient.trim());
-        closeRequestIfDone(d.getRequestId());
+        Delivery delivery = repository.find(deliveryId);
+        delivery.confirmHandoff(recipient);
+        repository.save(delivery);
+        publish(ReliefEvent.Kind.DELIVERY_DONE, delivery, describe(delivery) + " handed to " + recipient.trim());
+        closeRequestIfDone(delivery.getRequestId());
     }
 
     public void reportFailure(long deliveryId, String reason) {
-        Delivery d = repository.find(deliveryId);
-        d.reportFailure(reason);
-        repository.save(d);
-        publish(ReliefEvent.Kind.DELIVERY_FAILED, d, describe(d) + " failed: " + reason.trim());
+        Delivery delivery = repository.find(deliveryId);
+        delivery.reportFailure(reason);
+        repository.save(delivery);
+        publish(ReliefEvent.Kind.DELIVERY_FAILED, delivery, describe(delivery) + " failed: " + reason.trim());
     }
 
     public void retry(long deliveryId) {
-        Delivery d = repository.find(deliveryId);
-        d.retry();
-        repository.save(d);
+        Delivery delivery = repository.find(deliveryId);
+        delivery.retry();
+        repository.save(delivery);
     }
 
     public void cancel(long deliveryId, String reason) throws SQLException {
-        Delivery d = repository.find(deliveryId);
-        d.cancel(reason);
-        repository.save(d);
-        inventory.releaseStock(d.getItemId(), d.getQuantity());
-        requests.addAllocated(d.getRequestId(), -d.getQuantity());
-        publish(ReliefEvent.Kind.DELIVERY_CANCELLED, d,
-            describe(d) + " cancelled, stock returned to inventory: " + reason.trim());
+        Delivery delivery = repository.find(deliveryId);
+        delivery.cancel(reason);
+        repository.save(delivery);
+        inventory.releaseStock(delivery.getItemId(), delivery.getQuantity());
+        requests.addAllocated(delivery.getRequestId(), -delivery.getQuantity());
+        publish(ReliefEvent.Kind.DELIVERY_CANCELLED, delivery,
+            describe(delivery) + " cancelled, stock returned to inventory: " + reason.trim());
     }
 
-    public List<String[]> suggestVolunteers(MatchingStrategy strategy) throws SQLException {
+    public Map<DispatchRequest, Volunteer> suggestVolunteers(MatchingStrategy strategy) throws SQLException {
         List<Volunteer> candidates = new ArrayList<>();
-        for (Volunteer v : people.listVolunteers()) {
-            if (v.isAvailable() && v.hasDuty(DutyRole.DISPATCH)) candidates.add(v);
+        for (Volunteer volunteer : people.listVolunteers()) {
+            if (volunteer.isAvailable() && volunteer.hasDuty(DutyRole.DISPATCH)) {
+                candidates.add(volunteer);
+            }
         }
 
         List<DispatchRequest> pending = new ArrayList<>();
-        for (Delivery d : repository.list()) {
-            if (!d.getStatus().equals("Pending")) continue;
-            ReliefRequest request = requests.findRequest(d.getRequestId());
-            pending.add(new DispatchRequest(String.valueOf(d.getId()), describe(d),
-                EnumSet.of(request.requiredSkill()), request.urgency));
+        for (Delivery delivery : repository.list()) {
+            if (!delivery.getStatus().equals("Pending")) {
+                continue;
+            }
+            ReliefRequest request = requests.findRequest(delivery.getRequestId());
+            pending.add(new DispatchRequest(String.valueOf(delivery.getId()), describe(delivery),
+                EnumSet.of(request.requiredSkill()), request.getUrgency()));
         }
 
-        MatchingEngine engine = new MatchingEngine(new VolunteerMatchingService(strategy));
-        MatchingResult result = engine.runMatching(candidates, pending);
-
-        List<String[]> pairs = new ArrayList<>();
-        for (VolunteerAssignment a : engine.createAssignments(result)) {
-            pairs.add(new String[]{a.getRequest().getRequestId(), a.getVolunteer().getId(), a.getVolunteer().getName()});
-        }
-        return pairs;
+        VolunteerMatchingService matching = new VolunteerMatchingService(strategy);
+        return matching.assignVolunteers(candidates, pending);
     }
 
     private void closeRequestIfDone(long requestId) throws SQLException {
         ReliefRequest request = requests.findRequest(requestId);
-        if (request.status != ReliefRequest.Status.ALLOCATED) return;
-        for (Delivery d : repository.list()) {
-            if (d.getRequestId() == requestId && !d.getStatus().equals("Delivered")
-                    && !d.getStatus().equals("Cancelled")) {
+        if (request.getStatus() != ReliefRequest.Status.ALLOCATED) {
+            return;
+        }
+        for (Delivery delivery : repository.list()) {
+            if (delivery.getRequestId() == requestId && !delivery.getStatus().equals("Delivered")
+                    && !delivery.getStatus().equals("Cancelled")) {
                 return;
             }
         }
         requests.markDelivered(requestId);
     }
 
-    private String describe(Delivery d) {
-        return "delivery #" + d.getId() + " (" + d.getQuantity() + " x " + d.getItemName()
-            + " for request #" + d.getRequestId() + ")";
+    private String describe(Delivery delivery) {
+        return "delivery #" + delivery.getId() + " (" + delivery.getQuantity() + " x " + delivery.getItemName()
+            + " for request #" + delivery.getRequestId() + ")";
     }
 
-    private void publish(ReliefEvent.Kind kind, Delivery d, String message) {
+    private void publish(ReliefEvent.Kind kind, Delivery delivery, String message) {
         if (publisher != null) {
-            publisher.publish(new ReliefEvent(kind, message, d.getPartnerId(), null));
+            publisher.publish(new ReliefEvent(kind, message, delivery.getPartnerId(), null));
         }
     }
 }

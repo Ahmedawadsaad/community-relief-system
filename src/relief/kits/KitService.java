@@ -16,14 +16,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class KitService {
-
     public static final String KIT_WAREHOUSE = "Main Warehouse";
     public static final String KIT_SECTION = "Aid Kits";
     public static final String KIT_LOCATION = "Assembled Kits";
 
-    private final KitRepository repository;
-    private final InventoryService inventory;
-    private final PackagePreparationService preparation;
+    private KitRepository repository;
+    private InventoryService inventory;
+    private PackagePreparationService preparation;
 
     public KitService(KitRepository repository, InventoryService inventory) {
         this.repository = repository;
@@ -36,8 +35,12 @@ public class KitService {
     }
 
     public KitDefinition duplicateKit(String sourceName, String newName) {
-        if (newName == null || newName.trim().isEmpty()) throw new IllegalArgumentException("New kit name is required.");
-        if (repository.exists(newName)) throw new IllegalArgumentException("A kit named " + newName + " already exists.");
+        if (newName == null || newName.trim().isEmpty()) {
+            throw new IllegalArgumentException("New kit name is required.");
+        }
+        if (repository.exists(newName)) {
+            throw new IllegalArgumentException("A kit named " + newName + " already exists.");
+        }
         KitDefinition copy = repository.find(sourceName).copy(newName);
         repository.save(copy);
         return copy;
@@ -48,7 +51,9 @@ public class KitService {
     }
 
     public AidPackage assembleKits(String kitName, int count) {
-        if (count <= 0) throw new IllegalArgumentException("Number of kits must be positive.");
+        if (count <= 0) {
+            throw new IllegalArgumentException("Number of kits must be positive.");
+        }
         KitDefinition kit = repository.find(kitName);
 
         List<AidItem> items = new ArrayList<>();
@@ -69,10 +74,14 @@ public class KitService {
 
     private AidPackageBuilder builderFor(ReliefRequest.Type type) {
         switch (type) {
-            case FOOD: return new FoodPackageBuilder();
-            case HYGIENE: return new HygienePackageBuilder();
-            case SHELTER: return new ShelterPackageBuilder();
-            default: return new MedicalPackageBuilder();
+            case FOOD:
+                return new FoodPackageBuilder();
+            case HYGIENE:
+                return new HygienePackageBuilder();
+            case SHELTER:
+                return new ShelterPackageBuilder();
+            default:
+                return new MedicalPackageBuilder();
         }
     }
 }

@@ -1,11 +1,5 @@
 package relief;
 
-import java.nio.file.Path;
-import java.sql.SQLException;
-import java.util.ArrayList;
-import java.util.List;
-import static relief.ReliefRequest.*;
-
 import relief.intake.DuplicateCheck;
 import relief.intake.EligibilityCheck;
 import relief.intake.IncomingRequest;
@@ -17,11 +11,16 @@ import relief.notify.ReliefEvent;
 import relief.notify.ReliefEventPublisher;
 import relief.people.PeopleRepository;
 
-public final class ReliefRequestFacade {
-    private final RequestRepository repository;
-    private final ReliefEventPublisher publisher;
-    private final RequestCheck intakeChecks;
-    private final RequestCheck reviewChecks;
+import java.nio.file.Path;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+
+public class ReliefRequestFacade {
+    private RequestRepository repository;
+    private ReliefEventPublisher publisher;
+    private RequestCheck intakeChecks;
+    private RequestCheck reviewChecks;
 
     public ReliefRequestFacade(Path database) throws SQLException {
         this(database, null, null);
@@ -42,21 +41,21 @@ public final class ReliefRequestFacade {
         reviewChecks.then(new PartnerCheck(people)).then(new EligibilityCheck()).then(new DuplicateCheck());
     }
 
-    public ReliefRequest submitRequest(Type type, String beneficiary, String details) throws SQLException {
+    public ReliefRequest submitRequest(ReliefRequest.Type type, String beneficiary, String details) throws SQLException {
         return submitRequest(type, new RequestData(beneficiary, details));
     }
 
-    public ReliefRequest submitRequest(Type type, RequestData data) throws SQLException {
+    public ReliefRequest submitRequest(ReliefRequest.Type type, RequestData data) throws SQLException {
         RequestCreator creator = RequestCreator.forType(type);
-        if (data.itemName.isEmpty()) {
-            data = data.withItem(creator.create(0, data, Status.SUBMITTED, 0, "", "").defaultItem());
+        if (data.getItemName().isEmpty()) {
+            data = data.withItem(creator.create(0, data, ReliefRequest.Status.SUBMITTED, 0, "", "").defaultItem());
         }
-        ReliefRequest draft = creator.create(0, data, Status.SUBMITTED, 0, "", "");
+        ReliefRequest draft = creator.create(0, data, ReliefRequest.Status.SUBMITTED, 0, "", "");
         intakeChecks.check(draft, new ArrayList<ReliefRequest>());
 
         long id = repository.insert(type, data);
         publish(ReliefEvent.Kind.REQUEST_SUBMITTED,
-            "Request #" + id + " (" + type + ") from " + data.beneficiary, data.partnerId);
+            "Request #" + id + " (" + type + ") from " + data.getBeneficiary(), data.getPartnerId());
         return repository.find(id);
     }
 
@@ -64,18 +63,22 @@ public final class ReliefRequestFacade {
         List<String> results = new ArrayList<>();
         for (IncomingRequest incoming : source.readRequests(partnerId)) {
             try {
-                ReliefRequest saved = submitRequest(incoming.type, incoming.data);
-                results.add("Imported #" + saved.id + " " + saved.type() + " for " + saved.beneficiary);
+                ReliefRequest saved = submitRequest(incoming.getType(), incoming.getData());
+                results.add("Imported #" + saved.getId() + " " + saved.type() + " for " + saved.getBeneficiary());
             } catch (IllegalArgumentException e) {
-                results.add("Skipped " + incoming.data.beneficiary + ": " + e.getMessage());
+                results.add("Skipped " + incoming.getData().getBeneficiary() + ": " + e.getMessage());
             }
         }
         return results;
     }
 
-    public List<ReliefRequest> listRequests() throws SQLException { return repository.list(); }
+    public List<ReliefRequest> listRequests() throws SQLException {
+        return repository.list();
+    }
 
-    public ReliefRequest findRequest(long id) throws SQLException { return repository.find(id); }
+    public ReliefRequest findRequest(long id) throws SQLException {
+        return repository.find(id);
+    }
 
     public String verifyRequest(long id) throws SQLException {
         ReliefRequest request = repository.find(id);
@@ -90,20 +93,20 @@ public final class ReliefRequestFacade {
     public void approveRequest(long id) throws SQLException {
         ReliefRequest request = repository.find(id);
         reviewChecks.check(request, repository.list());
-        repository.transition(id, Status.SUBMITTED, Status.APPROVED, "",
-            "Only submitted requests can be approved.");
+        repository.transition(id, ReliefRequest.Status.SUBMITTED, ReliefRequest.Status.APPROVED, "", "Only submitted requests can be approved.");
         publish(ReliefEvent.Kind.REQUEST_APPROVED,
-            "Request #" + id + " for " + request.beneficiary + " was approved", request.partnerId);
+            "Request #" + id + " for " + request.getBeneficiary() + " was approved", request.getPartnerId());
     }
 
     public void rejectRequest(long id, String reason) throws SQLException {
-        if (reason == null || reason.trim().isEmpty())
+        if (reason == null || reason.trim().isEmpty()) {
             throw new IllegalArgumentException("A reason is required to reject a request.");
+        }
         ReliefRequest request = repository.find(id);
-        repository.transition(id, Status.SUBMITTED, Status.REJECTED, reason.trim(),
+        repository.transition(id, ReliefRequest.Status.SUBMITTED, ReliefRequest.Status.REJECTED, reason.trim(),
             "Only submitted requests can be rejected.");
         publish(ReliefEvent.Kind.REQUEST_REJECTED,
-            "Request #" + id + " for " + request.beneficiary + " was rejected: " + reason.trim(), request.partnerId);
+            "Request #" + id + " for " + request.getBeneficiary() + " was rejected: " + reason.trim(), request.getPartnerId());
     }
 
     public void processRequest(long id) throws SQLException {

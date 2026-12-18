@@ -13,57 +13,57 @@ import relief.people.UserSession;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.awt.event.ActionEvent;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 
-class PeoplePanel extends ReliefPanel {
+public class PeoplePanel extends ReliefPanel {
+    private DefaultTableModel partners = Ui.model("ID", "Partner", "Contact", "Record format", "Active");
+    private DefaultTableModel volunteers = Ui.model("ID", "Name", "Skills", "Duties", "Availability", "Free now");
+    private DefaultTableModel accounts = Ui.model("ID", "Username", "Name", "Role", "Linked to");
+    private JTable partnerTable = Ui.table(partners);
+    private JTable volunteerTable = Ui.table(volunteers);
 
-    private final DefaultTableModel partners = Ui.model("ID", "Partner", "Contact", "Record format", "Active");
-    private final DefaultTableModel volunteers = Ui.model("ID", "Name", "Skills", "Duties", "Availability", "Free now");
-    private final DefaultTableModel accounts = Ui.model("ID", "Username", "Name", "Role", "Linked to");
-    private final JTable partnerTable = Ui.table(partners);
-    private final JTable volunteerTable = Ui.table(volunteers);
-
-    private final JTextField partnerName = new JTextField(16);
-    private final JTextField partnerContact = new JTextField(16);
-    private final JComboBox<PartnerOrganization.RecordFormat> partnerFormat =
+    private JTextField partnerName = new JTextField(16);
+    private JTextField partnerContact = new JTextField(16);
+    private JComboBox<PartnerOrganization.RecordFormat> partnerFormat =
         new JComboBox<>(PartnerOrganization.RecordFormat.values());
 
-    private final JTextField volunteerName = new JTextField(16);
-    private final JTextField volunteerAvailability = new JTextField(16);
-    private final Map<Skill, JCheckBox> skillBoxes = new LinkedHashMap<>();
-    private final Map<DutyRole, JCheckBox> dutyBoxes = new LinkedHashMap<>();
+    private JTextField volunteerName = new JTextField(16);
+    private JTextField volunteerAvailability = new JTextField(16);
+    private Map<Skill, JCheckBox> skillBoxes = new LinkedHashMap<>();
+    private Map<DutyRole, JCheckBox> dutyBoxes = new LinkedHashMap<>();
 
-    private final JTextField username = new JTextField(12);
-    private final JTextField displayName = new JTextField(16);
-    private final JComboBox<Role> role = new JComboBox<>(Role.values());
-    private final JComboBox<Object> linkedTo = new JComboBox<>();
+    private JTextField username = new JTextField(12);
+    private JTextField displayName = new JTextField(16);
+    private JComboBox<Role> role = new JComboBox<>(Role.values());
+    private JComboBox<Object> linkedTo = new JComboBox<>();
 
-    PeoplePanel(ReliefOperations ops, UserSession session) {
+    public PeoplePanel(ReliefOperations ops, UserSession session) {
         super(ops, session);
 
         JPanel partnerForm = Ui.form("Name", partnerName, "Contact", partnerContact, "Sends records as", partnerFormat);
         JPanel partnerSide = new JPanel(new BorderLayout());
         partnerSide.add(partnerForm, BorderLayout.NORTH);
         partnerSide.add(Ui.buttons(
-            button("Add partner", Permission.MANAGE_PEOPLE, this::addPartner),
-            button("Activate / deactivate", Permission.MANAGE_PEOPLE, this::togglePartner)), BorderLayout.SOUTH);
+            button("Add partner", Permission.MANAGE_PEOPLE),
+            button("Activate / deactivate", Permission.MANAGE_PEOPLE)), BorderLayout.SOUTH);
         JPanel partnerBox = new JPanel(new BorderLayout(6, 6));
         partnerBox.add(new JScrollPane(partnerTable), BorderLayout.CENTER);
         partnerBox.add(partnerSide, BorderLayout.EAST);
 
         JPanel skills = new JPanel(new GridLayout(0, 2));
-        for (Skill s : Skill.values()) {
-            JCheckBox box = new JCheckBox(s.name());
-            skillBoxes.put(s, box);
+        for (Skill skill : Skill.values()) {
+            JCheckBox box = new JCheckBox(skill.name());
+            skillBoxes.put(skill, box);
             skills.add(box);
         }
         JPanel duties = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 0));
-        for (DutyRole d : DutyRole.values()) {
-            JCheckBox box = new JCheckBox(d.name());
-            dutyBoxes.put(d, box);
+        for (DutyRole duty : DutyRole.values()) {
+            JCheckBox box = new JCheckBox(duty.name());
+            dutyBoxes.put(duty, box);
             duties.add(box);
         }
         JPanel volunteerForm = Ui.form("Name", volunteerName, "Availability", volunteerAvailability,
@@ -71,19 +71,19 @@ class PeoplePanel extends ReliefPanel {
         JPanel volunteerSide = new JPanel(new BorderLayout());
         volunteerSide.add(volunteerForm, BorderLayout.NORTH);
         volunteerSide.add(Ui.buttons(
-            button("Register", Permission.MANAGE_PEOPLE, this::registerVolunteer),
-            button("Set duties of selected", Permission.MANAGE_PEOPLE, this::updateDuties),
-            button("Toggle free / busy", Permission.MANAGE_PEOPLE, this::toggleVolunteer)), BorderLayout.SOUTH);
+            button("Register", Permission.MANAGE_PEOPLE),
+            button("Set duties of selected", Permission.MANAGE_PEOPLE),
+            button("Toggle free / busy", Permission.MANAGE_PEOPLE)), BorderLayout.SOUTH);
         JPanel volunteerBox = new JPanel(new BorderLayout(6, 6));
         volunteerBox.add(new JScrollPane(volunteerTable), BorderLayout.CENTER);
         volunteerBox.add(volunteerSide, BorderLayout.EAST);
 
-        role.addActionListener(e -> fillLinkOptions());
+        role.addActionListener(this);
         JPanel accountForm = Ui.form("Username", username, "Display name", displayName, "Role", role,
             "Partner / volunteer", linkedTo);
         JPanel accountSide = new JPanel(new BorderLayout());
         accountSide.add(accountForm, BorderLayout.NORTH);
-        accountSide.add(Ui.buttons(button("Create account", Permission.MANAGE_PEOPLE, this::addAccount)), BorderLayout.SOUTH);
+        accountSide.add(Ui.buttons(button("Create account", Permission.MANAGE_PEOPLE)), BorderLayout.SOUTH);
         JPanel accountBox = new JPanel(new BorderLayout(6, 6));
         accountBox.add(new JScrollPane(Ui.table(accounts)), BorderLayout.CENTER);
         accountBox.add(accountSide, BorderLayout.EAST);
@@ -96,36 +96,74 @@ class PeoplePanel extends ReliefPanel {
     }
 
     @Override
-    void refresh() {
-        load(() -> {
-            partners.setRowCount(0);
-            for (PartnerOrganization p : ops.listPartners()) {
-                partners.addRow(new Object[]{p.getId(), p.getName(), p.getContact(), p.getFormat(), p.isActive() ? "Yes" : "No"});
+    protected void loadData() throws Exception {
+        partners.setRowCount(0);
+        for (PartnerOrganization partner : ops.listPartners()) {
+            partners.addRow(new Object[]{partner.getId(), partner.getName(), partner.getContact(),
+                partner.getFormat(), Ui.yesOrNo(partner.isActive())});
+        }
+        volunteers.setRowCount(0);
+        for (Volunteer volunteer : ops.listVolunteers()) {
+            String free = "On a delivery";
+            if (volunteer.isAvailable()) {
+                free = "Yes";
             }
-            volunteers.setRowCount(0);
-            for (Volunteer v : ops.listVolunteers()) {
-                volunteers.addRow(new Object[]{v.getId(), v.getName(), v.getSkills(), v.getDuties(),
-                    v.getAvailability(), v.isAvailable() ? "Yes" : "On a delivery"});
-            }
-            accounts.setRowCount(0);
-            if (session.can(Permission.MANAGE_PEOPLE)) {
-                for (UserAccount a : ops.listAccounts()) {
-                    String link = a.getPartnerId() != null ? "Partner #" + a.getPartnerId()
-                        : a.getVolunteerId() != null ? "Volunteer " + a.getVolunteerId() : "-";
-                    accounts.addRow(new Object[]{a.getId(), a.getUsername(), a.getDisplayName(), a.getRole(), link});
+            volunteers.addRow(new Object[]{volunteer.getId(), volunteer.getName(), volunteer.getSkills(),
+                volunteer.getDuties(), volunteer.getAvailability(), free});
+        }
+        accounts.setRowCount(0);
+        if (session.can(Permission.MANAGE_PEOPLE)) {
+            for (UserAccount account : ops.listAccounts()) {
+                String link = "-";
+                if (account.getPartnerId() != null) {
+                    link = "Partner #" + account.getPartnerId();
+                } else if (account.getVolunteerId() != null) {
+                    link = "Volunteer " + account.getVolunteerId();
                 }
+                accounts.addRow(new Object[]{account.getId(), account.getUsername(), account.getDisplayName(),
+                    account.getRole(), link});
             }
+        }
+        fillLinkOptions();
+    }
+
+    @Override
+    protected void buttonClicked(String name) throws Exception {
+        if (name.equals("Add partner")) {
+            addPartner();
+        } else if (name.equals("Activate / deactivate")) {
+            togglePartner();
+        } else if (name.equals("Register")) {
+            registerVolunteer();
+        } else if (name.equals("Set duties of selected")) {
+            updateDuties();
+        } else if (name.equals("Toggle free / busy")) {
+            toggleVolunteer();
+        } else if (name.equals("Create account")) {
+            addAccount();
+        }
+    }
+
+    @Override
+    public void actionPerformed(ActionEvent event) {
+        if (event.getSource() == role) {
             fillLinkOptions();
-        });
+        } else {
+            super.actionPerformed(event);
+        }
     }
 
     private void fillLinkOptions() {
         linkedTo.removeAllItems();
         Role selected = (Role) role.getSelectedItem();
         if (selected == Role.PARTNER_REP) {
-            for (PartnerOrganization p : ops.listPartners()) linkedTo.addItem(p);
+            for (PartnerOrganization partner : ops.listPartners()) {
+                linkedTo.addItem(partner);
+            }
         } else if (selected == Role.VOLUNTEER) {
-            for (Volunteer v : ops.listVolunteers()) linkedTo.addItem(v);
+            for (Volunteer volunteer : ops.listVolunteers()) {
+                linkedTo.addItem(volunteer);
+            }
         } else {
             linkedTo.addItem("(none)");
         }
@@ -140,8 +178,10 @@ class PeoplePanel extends ReliefPanel {
 
     private void togglePartner() {
         long id = (Long) Ui.selected(partnerTable, "partner");
-        for (PartnerOrganization p : ops.listPartners()) {
-            if (p.getId() == id) ops.setPartnerActive(id, !p.isActive());
+        for (PartnerOrganization partner : ops.listPartners()) {
+            if (partner.getId() == id) {
+                ops.setPartnerActive(id, !partner.isActive());
+            }
         }
     }
 
@@ -155,37 +195,56 @@ class PeoplePanel extends ReliefPanel {
         String id = (String) Ui.selected(volunteerTable, "volunteer");
         String availability = volunteerAvailability.getText().trim();
         if (availability.isEmpty()) {
-            for (Volunteer v : ops.listVolunteers()) if (v.getId().equals(id)) availability = v.getAvailability();
+            for (Volunteer volunteer : ops.listVolunteers()) {
+                if (volunteer.getId().equals(id)) {
+                    availability = volunteer.getAvailability();
+                }
+            }
         }
         ops.updateVolunteer(id, checkedDuties(), availability);
     }
 
     private void toggleVolunteer() {
         String id = (String) Ui.selected(volunteerTable, "volunteer");
-        for (Volunteer v : ops.listVolunteers()) {
-            if (v.getId().equals(id)) ops.setVolunteerAvailable(id, !v.isAvailable());
+        for (Volunteer volunteer : ops.listVolunteers()) {
+            if (volunteer.getId().equals(id)) {
+                ops.setVolunteerAvailable(id, !volunteer.isAvailable());
+            }
         }
     }
 
     private void addAccount() {
-        Role r = (Role) role.getSelectedItem();
+        Role selected = (Role) role.getSelectedItem();
         Object link = linkedTo.getSelectedItem();
-        Long partnerId = link instanceof PartnerOrganization ? ((PartnerOrganization) link).getId() : null;
-        String volunteerId = link instanceof Volunteer ? ((Volunteer) link).getId() : null;
-        ops.addAccount(username.getText(), displayName.getText(), r, partnerId, volunteerId);
+        Long partnerId = null;
+        String volunteerId = null;
+        if (selected == Role.PARTNER_REP && link != null) {
+            partnerId = ((PartnerOrganization) link).getId();
+        } else if (selected == Role.VOLUNTEER && link != null) {
+            volunteerId = ((Volunteer) link).getId();
+        }
+        ops.addAccount(username.getText(), displayName.getText(), selected, partnerId, volunteerId);
         username.setText("");
         displayName.setText("");
     }
 
     private Set<Skill> checkedSkills() {
         Set<Skill> set = EnumSet.noneOf(Skill.class);
-        for (Map.Entry<Skill, JCheckBox> e : skillBoxes.entrySet()) if (e.getValue().isSelected()) set.add(e.getKey());
+        for (Skill skill : Skill.values()) {
+            if (skillBoxes.get(skill).isSelected()) {
+                set.add(skill);
+            }
+        }
         return set;
     }
 
     private Set<DutyRole> checkedDuties() {
         Set<DutyRole> set = EnumSet.noneOf(DutyRole.class);
-        for (Map.Entry<DutyRole, JCheckBox> e : dutyBoxes.entrySet()) if (e.getValue().isSelected()) set.add(e.getKey());
+        for (DutyRole duty : DutyRole.values()) {
+            if (dutyBoxes.get(duty).isSelected()) {
+                set.add(duty);
+            }
+        }
         return set;
     }
 }

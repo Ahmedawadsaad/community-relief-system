@@ -5,11 +5,9 @@ import relief.people.PartnerOrganization;
 import relief.people.PeopleRepository;
 
 import java.util.List;
-import java.util.Optional;
 
 public class PartnerCheck extends RequestCheck {
-
-    private final PeopleRepository people;
+    private PeopleRepository people;
 
     public PartnerCheck(PeopleRepository people) {
         this.people = people;
@@ -17,15 +15,15 @@ public class PartnerCheck extends RequestCheck {
 
     @Override
     protected void checkRequest(ReliefRequest request, List<ReliefRequest> existing) {
-        if (request.partnerId == null || people == null) {
+        if (request.getPartnerId() == null || people == null) {
             return;
         }
-        Optional<PartnerOrganization> partner = people.findPartner(request.partnerId);
-        if (!partner.isPresent()) {
+        PartnerOrganization partner = people.findPartner(request.getPartnerId());
+        if (partner == null) {
             throw new IllegalArgumentException("Partner organization not found.");
         }
-        if (!partner.get().isActive()) {
-            throw new IllegalArgumentException("Partner " + partner.get().getName() + " is not active.");
+        if (!partner.isActive()) {
+            throw new IllegalArgumentException("Partner " + partner.getName() + " is not active.");
         }
     }
 }

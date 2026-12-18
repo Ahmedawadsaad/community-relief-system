@@ -5,7 +5,6 @@ import relief.ReliefRequest;
 import java.util.List;
 
 public abstract class RequestCheck {
-
     private RequestCheck next;
 
     public RequestCheck then(RequestCheck next) {

@@ -1,10 +1,10 @@
 package relief;
 
-public final class StockItem {
-    public final long id;
-    public final String name;
-    public final int quantity;
-    public final String location;
+public class StockItem {
+    private long id;
+    private String name;
+    private int quantity;
+    private String location;
 
     public StockItem(long id, String name, int quantity, String location) {
         this.id = id;
@@ -13,5 +13,24 @@ public final class StockItem {
         this.location = location;
     }
 
-    @Override public String toString() { return name + " (" + quantity + ")"; }
+    public long getId() {
+        return id;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public int getQuantity() {
+        return quantity;
+    }
+
+    public String getLocation() {
+        return location;
+    }
+
+    @Override
+    public String toString() {
+        return name + " (" + quantity + ")";
+    }
 }

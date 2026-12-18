@@ -8,8 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class CsvPartnerAdapter implements PartnerRecordSource {
-
-    private final CsvRecordReader reader;
+    private CsvRecordReader reader;
 
     public CsvPartnerAdapter(CsvRecordReader reader) {
         this.reader = reader;

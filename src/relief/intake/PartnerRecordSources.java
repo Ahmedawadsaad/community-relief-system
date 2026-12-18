@@ -2,11 +2,7 @@ package relief.intake;
 
 import relief.people.PartnerOrganization;
 
-public final class PartnerRecordSources {
-
-    private PartnerRecordSources() {
-    }
-
+public class PartnerRecordSources {
     public static PartnerRecordSource forFormat(PartnerOrganization.RecordFormat format, String text) {
         if (format == PartnerOrganization.RecordFormat.KEY_VALUE) {
             return new KeyValuePartnerAdapter(new KeyValueRecordReader(text));
@@ -16,7 +12,8 @@ public final class PartnerRecordSources {
 
     public static String sample(PartnerOrganization.RecordFormat format) {
         if (format == PartnerOrganization.RecordFormat.KEY_VALUE) {
-            return "category: HYGIENE\nfamily: Rahma Family\nmembers: 3\nunits: 2\npriority: HIGH\nnotes: Newborn in household\n---\n"
+            return "category: HYGIENE\nfamily: Rahma Family\nmembers: 3\nunits: 2\npriority: HIGH\n"
+                + "notes: Newborn in household\n---\n"
                 + "category: FOOD\nfamily: Selim Household\nmembers: 2\nunits: 3\nnotes: Weekly support\n";
         }
         return "# type,beneficiary,household,item,quantity,urgency,details\n"

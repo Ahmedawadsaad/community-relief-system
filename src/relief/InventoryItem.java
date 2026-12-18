@@ -1,8 +1,7 @@
 package relief;
 
 public class InventoryItem implements InventoryComponent {
-
-    private final String name;
+    private String name;
     private int quantity;
 
     public InventoryItem(String name, int quantity) {
@@ -38,17 +37,5 @@ public class InventoryItem implements InventoryComponent {
         }
 
         quantity += amount;
-    }
-
-    public void removeStock(int amount) {
-        if (amount <= 0) {
-            throw new IllegalArgumentException("Amount must be positive.");
-        }
-
-        if (amount > quantity) {
-            throw new IllegalArgumentException("Insufficient stock.");
-        }
-
-        quantity -= amount;
     }
 }

@@ -113,18 +113,19 @@ classDiagram
     ReliefRequestFacade ..> RequestCreator : uses
 
     class AidPackageBuilder {
-        <<interface>>
+        <<abstract>>
+        #items: List~AidItem~
         +reset()
         +addItem(AidItem)
-        +build() AidPackage
+        +build() AidPackage*
     }
     class AidPackageDirector {
         +constructPackage(builder, items) AidPackage
     }
-    AidPackageBuilder <|.. FoodPackageBuilder
-    AidPackageBuilder <|.. HygienePackageBuilder
-    AidPackageBuilder <|.. ShelterPackageBuilder
-    AidPackageBuilder <|.. MedicalPackageBuilder
+    AidPackageBuilder <|-- FoodPackageBuilder
+    AidPackageBuilder <|-- HygienePackageBuilder
+    AidPackageBuilder <|-- ShelterPackageBuilder
+    AidPackageBuilder <|-- MedicalPackageBuilder
     AidPackageDirector --> AidPackageBuilder
     AidPackageBuilder ..> AidPackage : builds
     AidPackage o-- AidItem
@@ -233,8 +234,9 @@ classDiagram
     MatchingStrategy <|.. SkillBasedMatchingStrategy
     MatchingStrategy <|.. UrgencyFirstMatchingStrategy
     VolunteerMatchingService --> MatchingStrategy
-    MatchingEngine --> VolunteerMatchingService
-    DeliveryService ..> MatchingEngine : suggestVolunteers()
+    SkillBasedMatchingStrategy --> VolunteerFinder
+    UrgencyFirstMatchingStrategy --> VolunteerFinder
+    DeliveryService ..> VolunteerMatchingService : suggestVolunteers()
 
     class Delivery {
         -state: DeliveryState

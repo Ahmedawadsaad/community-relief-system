@@ -14,8 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class EventStore implements ReliefObserver {
-
-    private final Database db;
+    private Database db;
 
     public EventStore(Database db) {
         this.db = db;
@@ -25,13 +24,18 @@ public class EventStore implements ReliefObserver {
 
     @Override
     public void onEvent(ReliefEvent event) {
-        try (Connection c = db.open(); PreparedStatement p = c.prepareStatement(
+        try (Connection connection = db.open();
+             PreparedStatement statement = connection.prepareStatement(
                 "INSERT INTO events(at, kind, message, partner_id) VALUES (?,?,?,?)")) {
-            p.setString(1, LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")));
-            p.setString(2, event.getKind().name());
-            p.setString(3, event.getMessage());
-            if (event.getPartnerId() == null) p.setNull(4, Types.INTEGER); else p.setLong(4, event.getPartnerId());
-            p.executeUpdate();
+            statement.setString(1, LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")));
+            statement.setString(2, event.getKind().name());
+            statement.setString(3, event.getMessage());
+            if (event.getPartnerId() == null) {
+                statement.setNull(4, Types.INTEGER);
+            } else {
+                statement.setLong(4, event.getPartnerId());
+            }
+            statement.executeUpdate();
         } catch (SQLException e) {
             throw new IllegalStateException("Could not store event: " + e.getMessage(), e);
         }
@@ -39,12 +43,15 @@ public class EventStore implements ReliefObserver {
 
     public List<String> recent(Long partnerId, int limit) {
         List<String> lines = new ArrayList<>();
-        String sql = partnerId == null
-            ? "SELECT * FROM events ORDER BY id DESC LIMIT " + limit
-            : "SELECT * FROM events WHERE partner_id = " + partnerId + " ORDER BY id DESC LIMIT " + limit;
-        try (Connection c = db.open(); Statement s = c.createStatement(); ResultSet r = s.executeQuery(sql)) {
-            while (r.next()) {
-                lines.add(r.getString("at") + "  " + r.getString("kind") + ": " + r.getString("message"));
+        String sql = "SELECT * FROM events ORDER BY id DESC LIMIT " + limit;
+        if (partnerId != null) {
+            sql = "SELECT * FROM events WHERE partner_id = " + partnerId + " ORDER BY id DESC LIMIT " + limit;
+        }
+        try (Connection connection = db.open();
+             Statement statement = connection.createStatement();
+             ResultSet result = statement.executeQuery(sql)) {
+            while (result.next()) {
+                lines.add(result.getString("at") + "  " + result.getString("kind") + ": " + result.getString("message"));
             }
         } catch (SQLException e) {
             throw new IllegalStateException(e.getMessage(), e);
@@ -54,10 +61,12 @@ public class EventStore implements ReliefObserver {
 
     public List<String> alerts(int limit) {
         List<String> lines = new ArrayList<>();
-        try (Connection c = db.open(); Statement s = c.createStatement(); ResultSet r = s.executeQuery(
+        try (Connection connection = db.open();
+             Statement statement = connection.createStatement();
+             ResultSet result = statement.executeQuery(
                 "SELECT * FROM events WHERE kind IN ('STOCK_LOW','SHORTAGE_ESCALATED') ORDER BY id DESC LIMIT " + limit)) {
-            while (r.next()) {
-                lines.add(r.getString("at") + "  " + r.getString("kind") + ": " + r.getString("message"));
+            while (result.next()) {
+                lines.add(result.getString("at") + "  " + result.getString("kind") + ": " + result.getString("message"));
             }
         } catch (SQLException e) {
             throw new IllegalStateException(e.getMessage(), e);

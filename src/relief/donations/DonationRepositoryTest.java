@@ -1,30 +1,20 @@
-
 package relief.donations;
 
 import java.nio.file.Paths;
 import java.util.List;
 
 public class DonationRepositoryTest {
-
     public static void main(String[] args) throws Exception {
+        DonationRepository repository = new DonationRepository(Paths.get("donation_test.db"));
 
-        DonationRepository repository =
-                new DonationRepository(Paths.get("donation_test.db"));
+        Donation donation = new Donation("Ahmed", "Rice", 20, "2027-06-30");
 
-        // Create a donation
-        Donation donation =
-                new Donation("Ahmed", "Rice", 20, "2027-06-30");
-
-        // Save it
         long id = repository.saveDonation(donation);
 
         System.out.println("Saved donation ID: " + id);
 
-        // Retrieve donations
-        List<Donation> donations =
-                repository.getAllDonations();
+        List<Donation> donations = repository.getAllDonations();
 
-        // Verify results
         if (donations.isEmpty()) {
             throw new AssertionError("No donations were retrieved.");
         }

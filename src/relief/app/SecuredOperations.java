@@ -26,20 +26,15 @@ import java.util.List;
 import java.util.Set;
 
 public class SecuredOperations implements ReliefOperations {
-
-    private final ReliefCoordinator real;
-    private final UserSession session;
-    private final AuditLog audit;
+    private ReliefCoordinator real;
+    private UserSession session;
+    private AuditLog audit;
 
     public SecuredOperations(ReliefCoordinator real, UserSession session, AuditLog audit) {
         this.real = real;
         this.session = session;
         this.audit = audit;
         real.setActor(session.actorName());
-    }
-
-    public UserSession getSession() {
-        return session;
     }
 
     private void require(Permission permission, String action) {
@@ -50,14 +45,19 @@ public class SecuredOperations implements ReliefOperations {
     }
 
     private Long ownPartner() {
-        return session.account().getRole() == Role.PARTNER_REP ? session.account().getPartnerId() : null;
+        if (session.account().getRole() == Role.PARTNER_REP) {
+            return session.account().getPartnerId();
+        }
+        return null;
     }
 
     private void requireOwnDelivery(long deliveryId, String action) {
-        if (session.account().getRole() != Role.VOLUNTEER) return;
-        for (Delivery d : real.listDeliveries()) {
-            if (d.getId() == deliveryId) {
-                if (d.getVolunteer() == null || !d.getVolunteer().getId().equals(session.account().getVolunteerId())) {
+        if (session.account().getRole() != Role.VOLUNTEER) {
+            return;
+        }
+        for (Delivery delivery : real.listDeliveries()) {
+            if (delivery.getId() == deliveryId) {
+                if (delivery.getVolunteer() == null || !delivery.getVolunteer().getId().equals(session.account().getVolunteerId())) {
                     audit.record(session.actorName(), action + " #" + deliveryId, "DENIED: not their delivery");
                     throw new SecurityException("You can only update deliveries assigned to you.");
                 }
@@ -66,7 +66,10 @@ public class SecuredOperations implements ReliefOperations {
         }
     }
 
-    @Override public List<PartnerOrganization> listPartners() { return real.listPartners(); }
+    @Override
+    public List<PartnerOrganization> listPartners() {
+        return real.listPartners();
+    }
 
     @Override
     public long addPartner(String name, String contact, PartnerOrganization.RecordFormat format) {
@@ -80,7 +83,10 @@ public class SecuredOperations implements ReliefOperations {
         real.setPartnerActive(partnerId, active);
     }
 
-    @Override public List<Volunteer> listVolunteers() { return real.listVolunteers(); }
+    @Override
+    public List<Volunteer> listVolunteers() {
+        return real.listVolunteers();
+    }
 
     @Override
     public Volunteer registerVolunteer(String name, Set<Skill> skills, Set<DutyRole> duties, String availability) {
@@ -97,7 +103,9 @@ public class SecuredOperations implements ReliefOperations {
     @Override
     public void setVolunteerAvailable(String volunteerId, boolean available) {
         boolean self = volunteerId.equals(session.account().getVolunteerId());
-        if (!self) require(Permission.MANAGE_PEOPLE, "change another volunteer's availability");
+        if (!self) {
+            require(Permission.MANAGE_PEOPLE, "change another volunteer's availability");
+        }
         real.setVolunteerAvailable(volunteerId, available);
     }
 
@@ -113,7 +121,10 @@ public class SecuredOperations implements ReliefOperations {
         return real.addAccount(username, displayName, role, partnerId, volunteerId);
     }
 
-    @Override public List<Donation> listDonations() throws Exception { return real.listDonations(); }
+    @Override
+    public List<Donation> listDonations() throws Exception {
+        return real.listDonations();
+    }
 
     @Override
     public Donation recordDonation(String donor, String item, int quantity, String expirationDate) throws Exception {
@@ -133,9 +144,15 @@ public class SecuredOperations implements ReliefOperations {
         real.rejectDonation(donationId);
     }
 
-    @Override public List<Warehouse> listWarehouses() { return real.listWarehouses(); }
+    @Override
+    public List<Warehouse> listWarehouses() {
+        return real.listWarehouses();
+    }
 
-    @Override public List<StockItem> listStock() { return real.listStock(); }
+    @Override
+    public List<StockItem> listStock() {
+        return real.listStock();
+    }
 
     @Override
     public void addStockItem(String warehouse, String section, String location, String item, int quantity) {
@@ -149,7 +166,10 @@ public class SecuredOperations implements ReliefOperations {
         real.adjustStock(itemId, newQuantity);
     }
 
-    @Override public List<KitDefinition> listKits() { return real.listKits(); }
+    @Override
+    public List<KitDefinition> listKits() {
+        return real.listKits();
+    }
 
     @Override
     public void defineKit(KitDefinition kit) {
@@ -172,10 +192,14 @@ public class SecuredOperations implements ReliefOperations {
     @Override
     public List<ReliefRequest> listRequests() throws Exception {
         Long partner = ownPartner();
-        if (partner == null) return real.listRequests();
+        if (partner == null) {
+            return real.listRequests();
+        }
         List<ReliefRequest> own = new ArrayList<>();
-        for (ReliefRequest r : real.listRequests()) {
-            if (partner.equals(r.partnerId)) own.add(r);
+        for (ReliefRequest request : real.listRequests()) {
+            if (partner.equals(request.getPartnerId())) {
+                own.add(request);
+            }
         }
         return own;
     }
@@ -184,7 +208,7 @@ public class SecuredOperations implements ReliefOperations {
     public ReliefRequest submitRequest(ReliefRequest.Type type, RequestData data) throws Exception {
         require(Permission.SUBMIT_REQUEST, "submit requests");
         Long partner = ownPartner();
-        if (partner != null && !partner.equals(data.partnerId)) {
+        if (partner != null && !partner.equals(data.getPartnerId())) {
             throw new SecurityException("You can only submit requests for your own organization.");
         }
         return real.submitRequest(type, data);
@@ -235,18 +259,22 @@ public class SecuredOperations implements ReliefOperations {
         List<Delivery> all = real.listDeliveries();
         if (session.account().getRole() == Role.VOLUNTEER) {
             List<Delivery> mine = new ArrayList<>();
-            for (Delivery d : all) {
-                if (d.getVolunteer() != null && d.getVolunteer().getId().equals(session.account().getVolunteerId())) {
-                    mine.add(d);
+            for (Delivery delivery : all) {
+                if (delivery.getVolunteer() != null && delivery.getVolunteer().getId().equals(session.account().getVolunteerId())) {
+                    mine.add(delivery);
                 }
             }
             return mine;
         }
         Long partner = ownPartner();
-        if (partner == null) return all;
+        if (partner == null) {
+            return all;
+        }
         List<Delivery> own = new ArrayList<>();
-        for (Delivery d : all) {
-            if (partner.equals(d.getPartnerId())) own.add(d);
+        for (Delivery delivery : all) {
+            if (partner.equals(delivery.getPartnerId())) {
+                own.add(delivery);
+            }
         }
         return own;
     }
@@ -317,6 +345,9 @@ public class SecuredOperations implements ReliefOperations {
     @Override
     public String notifications() {
         Long partner = ownPartner();
-        return partner == null ? real.notifications() : real.notificationsFor(partner);
+        if (partner == null) {
+            return real.notifications();
+        }
+        return real.notificationsFor(partner);
     }
 }

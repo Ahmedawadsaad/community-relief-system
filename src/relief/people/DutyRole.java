@@ -1,7 +1,5 @@
 package relief.people;
 
 public enum DutyRole {
-    INTAKE,
-    REVIEW,
-    DISPATCH
+    INTAKE, REVIEW, DISPATCH
 }

@@ -5,7 +5,7 @@ import relief.dispatch.Volunteer;
 
 import java.util.EnumSet;
 
-public final class DeliveryDemo {
+public class DeliveryDemo {
     public static void main(String[] args) {
         Volunteer volunteer = new Volunteer("V900", "Amina Example", EnumSet.of(Skill.LOGISTICS), true);
         Delivery delivery = new Delivery(101L, 9001L, null, 1L, "Family Food Kit", 2);
@@ -38,7 +38,6 @@ public final class DeliveryDemo {
     }
 
     private static void printStatus(Delivery delivery) {
-        System.out.println("Delivery " + delivery.getId()
-            + " status: " + delivery.getStatus());
+        System.out.println("Delivery " + delivery.getId() + " status: " + delivery.getStatus());
     }
 }
