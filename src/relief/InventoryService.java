@@ -3,16 +3,27 @@ package relief;
 
 import java.util.List;
 
+import relief.notify.ReliefEvent;
+import relief.notify.ReliefEventPublisher;
+
 public class InventoryService {
 
     private final InventoryRepository repository;
+    private final ReliefEventPublisher publisher;
+    private final int lowStockLevel;
 
     public InventoryService(InventoryRepository repository) {
+        this(repository, null, 5);
+    }
+
+    public InventoryService(InventoryRepository repository, ReliefEventPublisher publisher, int lowStockLevel) {
         if (repository == null) {
             throw new IllegalArgumentException("Repository cannot be null.");
         }
 
         this.repository = repository;
+        this.publisher = publisher;
+        this.lowStockLevel = lowStockLevel;
     }
 
     public long createWarehouse(String name) {
@@ -31,13 +42,29 @@ public class InventoryService {
         return repository.addItem(locationId, name, quantity);
     }
 
-    // Finds an item by name, creating a default storage chain if needed.
     public long findOrCreateItem(String name) {
         return repository.findOrCreateItem(name);
     }
 
+    public long findOrCreateItemIn(String warehouse, String section, String location, String name) {
+        return repository.findOrCreateItemIn(warehouse, section, location, name);
+    }
+
+    public long findItemIdByName(String name) {
+        return repository.findItemIdByName(name);
+    }
+
+    public long findLocationId(String warehouse, String section, String location) {
+        return repository.findLocationId(warehouse, section, location);
+    }
+
+    public String getItemName(long itemId) {
+        return repository.getItemName(itemId);
+    }
+
     public void updateStock(long itemId, int newQuantity) {
         repository.updateStock(itemId, newQuantity);
+        checkLowStock(itemId);
     }
 
     public boolean hasAvailableStock(long itemId, int quantity) {
@@ -50,6 +77,7 @@ public class InventoryService {
 
     public void reserveStock(long itemId, int quantity) {
         repository.decreaseStock(itemId, quantity);
+        checkLowStock(itemId);
     }
 
     public void releaseStock(long itemId, int quantity) {
@@ -66,5 +94,18 @@ public class InventoryService {
 
     public List<Warehouse> getAllWarehouses() {
         return repository.getAllWarehouses();
+    }
+
+    public List<StockItem> listStockItems() {
+        return repository.listStockItems();
+    }
+
+    private void checkLowStock(long itemId) {
+        if (publisher == null) return;
+        int left = repository.getItemQuantity(itemId);
+        if (left <= lowStockLevel) {
+            publisher.publish(new ReliefEvent(ReliefEvent.Kind.STOCK_LOW,
+                "Item " + repository.getItemName(itemId) + " has " + left + " left", null, left));
+        }
     }
 }

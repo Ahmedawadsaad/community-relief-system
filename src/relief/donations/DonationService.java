@@ -2,6 +2,8 @@
 package relief.donations;
 
 import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 
 import relief.InventoryService;
@@ -39,6 +41,8 @@ public class DonationService {
             int quantity,
             String expirationDate) throws SQLException {
 
+        checkExpirationDate(expirationDate);
+
         Donation donation =
                 new Donation(donorName, itemName, quantity, expirationDate);
 
@@ -56,6 +60,26 @@ public class DonationService {
 
     public List<Donation> getAllDonations() throws SQLException {
         return repository.getAllDonations();
+    }
+
+    public Donation findDonation(long id) throws SQLException {
+        for (Donation donation : repository.getAllDonations()) {
+            if (donation.getId() == id) {
+                return donation;
+            }
+        }
+        throw new IllegalArgumentException("Donation #" + id + " not found.");
+    }
+
+    private void checkExpirationDate(String date) {
+        if (date == null || date.trim().isEmpty()) {
+            return;
+        }
+        try {
+            LocalDate.parse(date.trim());
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException("Expiration date must look like 2027-05-31.");
+        }
     }
 
     public void verifyDonation(Donation donation) throws SQLException {

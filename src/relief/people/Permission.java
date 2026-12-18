@@ -1,0 +1,13 @@
+package relief.people;
+
+public enum Permission {
+    VIEW_REPORTS,
+    MANAGE_PEOPLE,
+    RECORD_DONATION,
+    MANAGE_INVENTORY,
+    SUBMIT_REQUEST,
+    REVIEW_REQUEST,
+    ALLOCATE_STOCK,
+    ASSIGN_DISPATCH,
+    UPDATE_DELIVERY
+}
