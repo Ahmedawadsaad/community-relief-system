@@ -345,6 +345,86 @@ public class InventoryRepository {
         }
     }
 
+    public long findOrCreateItem(String name) {
+        // Look for an existing item with this name anywhere in inventory.
+        try (Connection connection = open();
+             PreparedStatement statement = connection.prepareStatement(
+                 "SELECT id FROM inventory_items WHERE name = ? LIMIT 1")) {
+            statement.setString(1, name.trim());
+            try (ResultSet result = statement.executeQuery()) {
+                if (result.next()) return result.getLong(1);
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to look up inventory item.", e);
+        }
+
+        // Not found: create a default warehouse -> section -> location -> item chain.
+        long warehouseId = getWarehouseIdByName("Main Warehouse");
+        if (warehouseId <= 0) warehouseId = addWarehouse("Main Warehouse");
+        long sectionId = getSectionIdByName(warehouseId, "Unsorted Donations");
+        if (sectionId <= 0) sectionId = addSection(warehouseId, "Unsorted Donations");
+        long locationId = getLocationIdByName(sectionId, "New Arrivals");
+        if (locationId <= 0) locationId = addLocation(sectionId, "New Arrivals");
+        long itemId = getItemIdByName(locationId, name.trim());
+        if (itemId > 0) return itemId;
+        return addItem(locationId, name, 0);
+    }
+
+    private long getWarehouseIdByName(String name) {
+        try (Connection connection = open();
+             PreparedStatement statement = connection.prepareStatement(
+                 "SELECT id FROM inventory_warehouses WHERE name = ?")) {
+            statement.setString(1, name);
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next() ? result.getLong(1) : -1;
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to find warehouse.", e);
+        }
+    }
+
+    private long getSectionIdByName(long warehouseId, String name) {
+        try (Connection connection = open();
+             PreparedStatement statement = connection.prepareStatement(
+                 "SELECT id FROM inventory_sections WHERE warehouse_id = ? AND name = ?")) {
+            statement.setLong(1, warehouseId);
+            statement.setString(2, name);
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next() ? result.getLong(1) : -1;
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to find section.", e);
+        }
+    }
+
+    private long getLocationIdByName(long sectionId, String name) {
+        try (Connection connection = open();
+             PreparedStatement statement = connection.prepareStatement(
+                 "SELECT id FROM inventory_locations WHERE section_id = ? AND name = ?")) {
+            statement.setLong(1, sectionId);
+            statement.setString(2, name);
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next() ? result.getLong(1) : -1;
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to find location.", e);
+        }
+    }
+
+    private long getItemIdByName(long locationId, String name) {
+        try (Connection connection = open();
+             PreparedStatement statement = connection.prepareStatement(
+                 "SELECT id FROM inventory_items WHERE location_id = ? AND name = ?")) {
+            statement.setLong(1, locationId);
+            statement.setString(2, name);
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next() ? result.getLong(1) : -1;
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to find item.", e);
+        }
+    }
+
     private long insertWithParent(String sql, long parentId, String name) {
         try (Connection connection = open();
              PreparedStatement statement = connection.prepareStatement(

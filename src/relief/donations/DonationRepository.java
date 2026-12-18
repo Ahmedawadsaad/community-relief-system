@@ -28,6 +28,7 @@ public class DonationRepository {
                             "item_name TEXT NOT NULL, " +
                             "quantity INTEGER NOT NULL CHECK(quantity > 0), " +
                             "received_at TEXT NOT NULL, " +
+                            "expiration_date TEXT, " +
                             "status TEXT NOT NULL)"
             );
         }
@@ -52,8 +53,8 @@ public class DonationRepository {
 
         String sql =
                 "INSERT INTO donations " +
-                        "(donor_name, item_name, quantity, received_at, status) " +
-                        "VALUES (?, ?, ?, ?, ?) RETURNING id";
+                        "(donor_name, item_name, quantity, received_at, expiration_date, status) " +
+                        "VALUES (?, ?, ?, ?, ?, ?) RETURNING id";
 
         try (Connection connection = open();
              PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -62,7 +63,8 @@ public class DonationRepository {
             statement.setString(2, donation.getItemName());
             statement.setInt(3, donation.getQuantity());
             statement.setString(4, donation.getReceivedAt().toString());
-            statement.setString(5, donation.getStatus().name());
+            statement.setString(5, donation.getExpirationDate());
+            statement.setString(6, donation.getStatus().name());
 
             try (ResultSet result = statement.executeQuery()) {
 
@@ -97,6 +99,7 @@ public class DonationRepository {
                         result.getString("item_name"),
                         result.getInt("quantity"),
                         LocalDateTime.parse(result.getString("received_at")),
+                        result.getString("expiration_date"),
                         DonationStatus.valueOf(result.getString("status"))
                 );
 

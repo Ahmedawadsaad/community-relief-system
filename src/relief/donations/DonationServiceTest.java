@@ -16,7 +16,7 @@ public class DonationServiceTest {
 
         // Test 1: Register donation
         Donation donation =
-                service.registerDonation("Mona", "Medical Kits", 15);
+                service.registerDonation("Mona", "Medical Kits", 15, "2027-01-01");
 
         if (donation.getId() <= 0) {
             throw new AssertionError("Donation was not saved.");
@@ -66,7 +66,7 @@ public class DonationServiceTest {
 
         // Test 5: Reject another donation
         Donation secondDonation =
-                service.registerDonation("Omar", "Blankets", 10);
+                service.registerDonation("Omar", "Blankets", 10, "");
 
         service.rejectDonation(secondDonation);
 

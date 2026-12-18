@@ -13,7 +13,7 @@ public class DonationRepositoryTest {
 
         // Create a donation
         Donation donation =
-                new Donation("Ahmed", "Rice", 20);
+                new Donation("Ahmed", "Rice", 20, "2027-06-30");
 
         // Save it
         long id = repository.saveDonation(donation);
