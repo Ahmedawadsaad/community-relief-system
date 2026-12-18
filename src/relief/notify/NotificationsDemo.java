@@ -9,6 +9,7 @@ public class NotificationsDemo {
 
     public static void main(String[] args) throws Exception {
         java.nio.file.Path db = java.nio.file.Path.of("notify-demo.db");
+        java.nio.file.Files.deleteIfExists(db);
 
         ReliefEventPublisher publisher = new ReliefEventPublisher();
 
@@ -25,13 +26,13 @@ public class NotificationsDemo {
             new relief.ReliefRequestFacade(db, publisher);
 
         // 1) A partner submits a request -> partners get notified.
-        requests.submitRequest(relief.ReliefRequest.Type.FOOD,
+        relief.ReliefRequest first = requests.submitRequest(relief.ReliefRequest.Type.FOOD,
             "Al-Amal Family", "Weekly food box");
         requests.submitRequest(relief.ReliefRequest.Type.MEDICAL,
             "Hope Center", "First aid kits");
 
         // 2) Admin processes one request -> partners get notified again.
-        requests.processRequest(1);
+        requests.processRequest(first.id);
 
         // 3) A donation arrives -> partners get notified.
         publisher.publish(new ReliefEvent(

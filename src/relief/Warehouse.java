@@ -62,4 +62,9 @@ public class Warehouse implements InventoryComponent {
 
         return total;
     }
+
+    @Override
+    public List<InventoryComponent> getChildren() {
+        return Collections.unmodifiableList(new ArrayList<InventoryComponent>(sections));
+    }
 }

@@ -346,28 +346,79 @@ public class InventoryRepository {
     }
 
     public long findOrCreateItem(String name) {
-        // Look for an existing item with this name anywhere in inventory.
+        long existing = findItemIdByName(name);
+        if (existing > 0) return existing;
+        return findOrCreateItemIn("Main Warehouse", "Unsorted Donations", "New Arrivals", name);
+    }
+
+    public long findOrCreateItemIn(String warehouse, String section, String location, String name) {
+        validateName(name);
+        long warehouseId = getWarehouseIdByName(warehouse);
+        if (warehouseId <= 0) warehouseId = addWarehouse(warehouse);
+        long sectionId = getSectionIdByName(warehouseId, section);
+        if (sectionId <= 0) sectionId = addSection(warehouseId, section);
+        long locationId = getLocationIdByName(sectionId, location);
+        if (locationId <= 0) locationId = addLocation(sectionId, location);
+        long itemId = getItemIdByName(locationId, name.trim());
+        if (itemId > 0) return itemId;
+        return addItem(locationId, name, 0);
+    }
+
+    public long findItemIdByName(String name) {
         try (Connection connection = open();
              PreparedStatement statement = connection.prepareStatement(
-                 "SELECT id FROM inventory_items WHERE name = ? LIMIT 1")) {
+                 "SELECT id FROM inventory_items WHERE name = ? ORDER BY id LIMIT 1")) {
             statement.setString(1, name.trim());
             try (ResultSet result = statement.executeQuery()) {
-                if (result.next()) return result.getLong(1);
+                return result.next() ? result.getLong(1) : -1;
             }
         } catch (SQLException e) {
             throw new RuntimeException("Failed to look up inventory item.", e);
         }
+    }
 
-        // Not found: create a default warehouse -> section -> location -> item chain.
-        long warehouseId = getWarehouseIdByName("Main Warehouse");
-        if (warehouseId <= 0) warehouseId = addWarehouse("Main Warehouse");
-        long sectionId = getSectionIdByName(warehouseId, "Unsorted Donations");
-        if (sectionId <= 0) sectionId = addSection(warehouseId, "Unsorted Donations");
-        long locationId = getLocationIdByName(sectionId, "New Arrivals");
-        if (locationId <= 0) locationId = addLocation(sectionId, "New Arrivals");
-        long itemId = getItemIdByName(locationId, name.trim());
-        if (itemId > 0) return itemId;
-        return addItem(locationId, name, 0);
+    public String getItemName(long itemId) {
+        try (Connection connection = open();
+             PreparedStatement statement = connection.prepareStatement(
+                 "SELECT name FROM inventory_items WHERE id = ?")) {
+            statement.setLong(1, itemId);
+            try (ResultSet result = statement.executeQuery()) {
+                if (result.next()) return result.getString(1);
+                throw new IllegalArgumentException("Inventory item not found.");
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to read item name.", e);
+        }
+    }
+
+    public List<StockItem> listStockItems() {
+        List<StockItem> items = new ArrayList<>();
+        String sql = "SELECT i.id, i.name, i.quantity, w.name AS w, s.name AS s, l.name AS l"
+            + " FROM inventory_items i"
+            + " JOIN inventory_locations l ON l.id = i.location_id"
+            + " JOIN inventory_sections s ON s.id = l.section_id"
+            + " JOIN inventory_warehouses w ON w.id = s.warehouse_id"
+            + " ORDER BY i.name, i.id";
+        try (Connection connection = open();
+             PreparedStatement statement = connection.prepareStatement(sql);
+             ResultSet result = statement.executeQuery()) {
+            while (result.next()) {
+                String path = result.getString("w") + " / " + result.getString("s") + " / " + result.getString("l");
+                items.add(new StockItem(result.getLong("id"), result.getString("name"),
+                    result.getInt("quantity"), path));
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to list stock.", e);
+        }
+        return items;
+    }
+
+    public long findLocationId(String warehouse, String section, String location) {
+        long warehouseId = getWarehouseIdByName(warehouse);
+        if (warehouseId <= 0) return -1;
+        long sectionId = getSectionIdByName(warehouseId, section);
+        if (sectionId <= 0) return -1;
+        return getLocationIdByName(sectionId, location);
     }
 
     private long getWarehouseIdByName(String name) {

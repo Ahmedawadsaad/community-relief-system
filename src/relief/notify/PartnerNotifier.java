@@ -4,12 +4,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/** Subscribed observer: keeps the notifications that partners should see. */
 public class PartnerNotifier implements ReliefObserver {
 
     private final List<ReliefEvent> notifications = new ArrayList<>();
 
-    /** Only these event kinds are shown to partners; others are ignored. */
     private final List<ReliefEvent.Kind> visibleKinds;
 
     public PartnerNotifier(List<ReliefEvent.Kind> visibleKinds) {
@@ -26,6 +24,14 @@ public class PartnerNotifier implements ReliefObserver {
 
     public List<ReliefEvent> getNotifications() {
         return Collections.unmodifiableList(new ArrayList<>(notifications));
+    }
+
+    public List<ReliefEvent> getNotificationsFor(long partnerId) {
+        List<ReliefEvent> list = new ArrayList<>();
+        for (ReliefEvent event : notifications) {
+            if (event.getPartnerId() != null && event.getPartnerId() == partnerId) list.add(event);
+        }
+        return list;
     }
 
     public int getCount() { return notifications.size(); }
