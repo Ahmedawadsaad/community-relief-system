@@ -7,7 +7,6 @@ import relief.dispatch.MatchingStrategy;
 import relief.dispatch.SkillBasedMatchingStrategy;
 import relief.dispatch.UrgencyFirstMatchingStrategy;
 import relief.dispatch.Volunteer;
-import relief.people.DutyRole;
 import relief.people.Permission;
 import relief.people.UserSession;
 
@@ -16,7 +15,6 @@ import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.List;
 
 public class DispatchPanel extends ReliefPanel {
@@ -33,7 +31,6 @@ public class DispatchPanel extends ReliefPanel {
         top.add(new JLabel("Matching:"));
         top.add(matching);
         top.add(button("Auto-assign volunteers", Permission.ASSIGN_DISPATCH));
-        top.add(button("Assign...", Permission.ASSIGN_DISPATCH));
         top.add(button("Schedule pickup...", Permission.ASSIGN_DISPATCH));
         top.add(button("Confirm pickup", Permission.UPDATE_DELIVERY));
         top.add(button("Confirm handoff...", Permission.UPDATE_DELIVERY));
@@ -74,8 +71,6 @@ public class DispatchPanel extends ReliefPanel {
     protected void buttonClicked(String name) throws Exception {
         if (name.equals("Auto-assign volunteers")) {
             autoAssign();
-        } else if (name.equals("Assign...")) {
-            assign();
         } else if (name.equals("Schedule pickup...")) {
             schedule();
         } else if (name.equals("Confirm pickup")) {
@@ -104,24 +99,6 @@ public class DispatchPanel extends ReliefPanel {
         }
         List<String> result = ops.autoAssign(strategy);
         JOptionPane.showMessageDialog(this, String.join("\n", result));
-    }
-
-    private void assign() throws Exception {
-        long id = selected();
-        List<Volunteer> free = new ArrayList<>();
-        for (Volunteer volunteer : ops.listVolunteers()) {
-            if (volunteer.isAvailable() && volunteer.hasDuty(DutyRole.DISPATCH)) {
-                free.add(volunteer);
-            }
-        }
-        if (free.isEmpty()) {
-            throw new IllegalStateException("No dispatch volunteer is free right now.");
-        }
-        Volunteer volunteer = (Volunteer) JOptionPane.showInputDialog(this, "Volunteer for delivery #" + id + ":",
-            "Assign volunteer", JOptionPane.PLAIN_MESSAGE, null, free.toArray(), free.get(0));
-        if (volunteer != null) {
-            ops.assignVolunteer(id, volunteer.getId());
-        }
     }
 
     private void schedule() throws Exception {

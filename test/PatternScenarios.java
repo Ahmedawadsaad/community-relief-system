@@ -98,7 +98,13 @@ public class PatternScenarios {
         sara.setPartnerActive(kitchen, true);
         ReliefRequest dup = system.getRequests().submitRequest(ReliefRequest.Type.HYGIENE,
             new RequestData(kitchen, "Scenario Family", "again", Urgency.LOW, 2, "", 1));
-        check("duplicate open request found on review", sara.verifyRequest(dup.getId()).startsWith("Duplicate"));
+        String duplicateMessage = "";
+        try {
+            sara.approveRequest(dup.getId());
+        } catch (IllegalArgumentException e) {
+            duplicateMessage = e.getMessage();
+        }
+        check("duplicate open request found on review", duplicateMessage.startsWith("Duplicate"));
         sara.rejectRequest(dup.getId(), "Duplicate of #" + hygiene.getId());
         check("rejection keeps the reason", system.getRequests().findRequest(dup.getId()).getReason().startsWith("Duplicate"));
 
@@ -132,7 +138,11 @@ public class PatternScenarios {
         check("partner rep cannot submit for another partner", denied(() -> rami.submitRequest(ReliefRequest.Type.FOOD,
             new RequestData(hopeBridge, "X", "y", Urgency.LOW, 1, "", 1))));
         SecuredOperations omar = signIn(system, coordinator, "omar");
-        check("volunteer with REVIEW duty may verify requests", !omar.verifyRequest(hygiene.getId()).isEmpty());
+        ReliefRequest reviewed = system.getRequests().submitRequest(ReliefRequest.Type.FOOD,
+            new RequestData(kitchen, "Reviewed By Omar", "x", Urgency.LOW, 1, "", 1));
+        omar.rejectRequest(reviewed.getId(), "Missing information");
+        check("volunteer with REVIEW duty may review requests",
+            system.getRequests().findRequest(reviewed.getId()).getStatus() == ReliefRequest.Status.REJECTED);
 
         section("10. State - delivery lifecycle with cancel and retry");
         List<String> assigned = sara.autoAssign(new SkillBasedMatchingStrategy());

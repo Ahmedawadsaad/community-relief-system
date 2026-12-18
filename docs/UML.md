@@ -20,7 +20,7 @@ classDiagram
         +submitRequest()
         +approveRequest()
         +commitAllocation()
-        +assignVolunteer()
+        +autoAssign()
         +confirmHandoff()
         +more operations()
     }
@@ -187,7 +187,6 @@ classDiagram
         +submitRequest()
         +approveRequest()
         +rejectRequest(reason)
-        +verifyRequest()
         +importRequests()
     }
     ReliefRequestFacade --> RequestRepository

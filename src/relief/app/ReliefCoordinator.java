@@ -35,8 +35,6 @@ import relief.notify.ReportService;
 import relief.people.DutyRole;
 import relief.people.PartnerOrganization;
 import relief.people.PeopleRepository;
-import relief.people.Role;
-import relief.people.UserAccount;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -114,23 +112,6 @@ public class ReliefCoordinator implements ReliefOperations {
     }
 
     @Override
-    public void setVolunteerAvailable(String volunteerId, boolean available) {
-        people.setVolunteerAvailable(volunteerId, available);
-    }
-
-    @Override
-    public List<UserAccount> listAccounts() {
-        return people.listAccounts();
-    }
-
-    @Override
-    public long addAccount(String username, String displayName, Role role, Long partnerId, String volunteerId) {
-        long id = people.addAccount(username, displayName, role, partnerId, volunteerId);
-        audit.record(actor, "Created account " + username + " as " + role.label(), "DONE");
-        return id;
-    }
-
-    @Override
     public List<Donation> listDonations() throws Exception {
         return donations.getAllDonations();
     }
@@ -147,12 +128,6 @@ public class ReliefCoordinator implements ReliefOperations {
     }
 
     @Override
-    public void rejectDonation(long donationId) throws Exception {
-        donations.rejectDonation(donations.findDonation(donationId));
-        audit.record(actor, "Rejected donation #" + donationId, "DONE");
-    }
-
-    @Override
     public List<Warehouse> listWarehouses() {
         return inventory.getAllWarehouses();
     }
@@ -160,17 +135,6 @@ public class ReliefCoordinator implements ReliefOperations {
     @Override
     public List<StockItem> listStock() {
         return inventory.listStockItems();
-    }
-
-    @Override
-    public void addStockItem(String warehouse, String section, String location, String item, int quantity) {
-        if (quantity < 0) {
-            throw new IllegalArgumentException("Quantity cannot be negative.");
-        }
-        long id = inventory.findOrCreateItemIn(warehouse, section, location, item);
-        if (quantity > 0) {
-            inventory.releaseStock(id, quantity);
-        }
     }
 
     @Override
@@ -222,11 +186,6 @@ public class ReliefCoordinator implements ReliefOperations {
     }
 
     @Override
-    public String verifyRequest(long requestId) throws Exception {
-        return requests.verifyRequest(requestId);
-    }
-
-    @Override
     public void approveRequest(long requestId) throws Exception {
         try {
             requests.approveRequest(requestId);
@@ -274,11 +233,6 @@ public class ReliefCoordinator implements ReliefOperations {
             result.add("No pending delivery could be matched to an available volunteer.");
         }
         return result;
-    }
-
-    @Override
-    public void assignVolunteer(long deliveryId, String volunteerId) throws Exception {
-        run(new AssignVolunteerCommand(deliveries, deliveryId, volunteerId));
     }
 
     @Override
